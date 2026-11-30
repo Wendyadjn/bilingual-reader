@@ -24,7 +24,7 @@ public class OfflineTranslationModule: Module {
       let conditions = ModelDownloadConditions(allowsCellularAccess: false, allowsBackgroundDownloading: true)
       self.translator.downloadModelIfNeeded(with: conditions) { error in
         if let error {
-          promise.reject("MODEL_DOWNLOAD_FAILED", "语言包下载失败，请连接 Wi-Fi 后重试。", error)
+          promise.reject("MODEL_DOWNLOAD_FAILED", "语言包下载失败，请连接 Wi-Fi 后重试。\(error.localizedDescription)")
         } else if self.modelReady() {
           promise.resolve(nil)
         } else {
@@ -51,7 +51,7 @@ public class OfflineTranslationModule: Module {
       self.translator.translate(text) { result, error in
         defer { self.translating = false }
         if let error {
-          promise.reject("TRANSLATION_FAILED", "本地翻译失败，请重试。", error)
+          promise.reject("TRANSLATION_FAILED", "本地翻译失败，请重试。\(error.localizedDescription)")
         } else if let result,
           let simplified = result.applyingTransform(StringTransform("Traditional-Simplified"), reverse: false),
           !simplified.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
