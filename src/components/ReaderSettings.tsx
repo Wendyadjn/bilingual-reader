@@ -9,17 +9,13 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
       <Text style={[styles.label, { color: colors.text }]}>翻页方式</Text>
       <View style={styles.themes}>
         {([
-          { value: 'scroll', title: '滚动', hint: '上下连续', symbol: '↕' },
-          { value: 'slide', title: '滑动', hint: '左右分页', symbol: '⇆' },
-          { value: 'curl', title: '卷页', hint: '翻转模拟', symbol: '↶' },
-        ] as const).map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={`${option.title}，${option.hint}`} accessibilityState={{ checked: settings.pageTurn === option.value }}
-          onPress={() => change({ pageTurn: option.value })} style={[styles.mode, { backgroundColor: colors.surface, borderColor: settings.pageTurn === option.value ? colors.accent : colors.border, borderWidth: settings.pageTurn === option.value ? 2 : 1 }]}>
-          <Text style={{ fontSize: 28, color: colors.text, marginBottom: 8 }}>{option.symbol}</Text>
-          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '500' }}>{option.title}</Text>
-          <Text style={{ color: colors.secondary, fontSize: 10, marginTop: 5 }}>{option.hint}</Text>
+          { value: 'scroll', title: '滚动' },
+          { value: 'slide', title: '滑动' },
+        ] as const).map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.title} accessibilityState={{ checked: settings.pageTurn === option.value }}
+          onPress={() => change({ pageTurn: option.value })} style={[styles.mode, { backgroundColor: settings.pageTurn === option.value ? colors.highlight : colors.surface, borderColor: settings.pageTurn === option.value ? colors.accent : colors.border, borderWidth: settings.pageTurn === option.value ? 2 : 1 }]}>
+          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '500' }}>{option.title}</Text>
         </Pressable>)}
       </View>
-      {settings.pageTurn === 'curl' ? <Text style={[styles.note, { color: colors.secondary }]}>卷页为纸张翻转模拟动画。</Text> : null}
     </View>
     <View style={styles.row}>
       <Text style={[styles.label, { color: colors.text }]}>文字大小</Text>
@@ -57,7 +53,6 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
       <Text style={[styles.label, { color: colors.text }]}>双语对照</Text>
       <Switch accessibilityLabel="双语对照" value={settings.bilingual} onValueChange={value => change({ bilingual: value })} trackColor={{ true: '#be632b', false: colors.border }} />
     </View>
-    <Text style={[styles.note, { color: colors.secondary }]}>样例图书使用预置译文，其他图书的译文将在翻译功能接入后显示。</Text>
     <Pressable accessibilityRole="button" onPress={() => onChange({ ...defaultSettings })} style={styles.reset}><Text style={{ color: colors.accent, fontSize: 15 }}>恢复默认阅读设置</Text></Pressable>
   </View>;
 }
@@ -65,5 +60,5 @@ const styles = StyleSheet.create({
   container: { gap: 22 }, row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   section: { gap: 13 }, mode: { flex: 1, alignItems: 'center', paddingVertical: 15, borderRadius: 16 }, font: { minHeight: 44, minWidth: 66, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }, reset: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   label: { fontSize: 16 }, controls: { flexDirection: 'row', alignItems: 'center', gap: 10 }, control: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  themes: { flexDirection: 'row', gap: 12 }, theme: { flex: 1, alignItems: 'center', paddingVertical: 20, borderRadius: 16 }, note: { fontSize: 13, lineHeight: 21 },
+  themes: { flexDirection: 'row', gap: 12 }, theme: { flex: 1, alignItems: 'center', paddingVertical: 20, borderRadius: 16 },
 });

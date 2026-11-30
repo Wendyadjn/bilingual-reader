@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, FlatList, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { blockTextStyle, paginate, type MeasuredBlock, type PageUnit, type ReaderBlock, type ReaderPage } from '../reader/content';
 import { themes, type Bookmark, type ReaderSettings } from '../reader/settings';
 import { sampleTranslation } from '../translation/sample';
@@ -23,7 +23,6 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
   const cache = useRef({ signature, measured: new Map<string, MeasuredBlock>() });
   const pendingLines = useRef(new Map<string, { original?: Line[]; translation?: Line[] }>());
   const [revision, setRevision] = useState(0);
-  const [index, setIndex] = useState(0);
   const currentPageKey = useRef<string | null>(null);
   const currentAnchor = useRef(targetKey);
   const pendingTarget = useRef<string | null>(targetKey);
@@ -49,7 +48,8 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
     const partial = pendingLines.current.get(block.key) ?? {};
     partial[role] = lines;
     pendingLines.current.set(block.key, partial);
-    if (!partial.original || (settings.bilingual && !partial.translation)) return;
+    const translation = sampleTranslation(book, block.paragraph.text);
+    if (!partial.original || (settings.bilingual && translation && !partial.translation)) return;
     const units: PageUnit[] = [];
     const add = (role: PageUnit['role'], text: string, height: number) => units.push({ id: `${block.key}:${units.length}`, blockKey: block.key, role, text, height });
     if (block.chapterStart) {
@@ -57,7 +57,7 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
       add('space', '', 14);
     }
     for (const role of ['original', 'translation'] as const) {
-      if (role === 'translation' && !settings.bilingual) continue;
+      if (role === 'translation' && (!settings.bilingual || !translation)) continue;
       if (role === 'translation') add('space', '', 10);
       const style = blockTextStyle(block, settings, role);
       for (const line of partial[role]!) add(role, line.text.replace(/\n$/, ''), Math.ceil(Math.max(line.height, style.lineHeight * fontScale)));
@@ -83,7 +83,7 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
   function commit(next: number, anchorKey?: string) {
     const page = pagesRef.current[next];
     if (!page) return;
-    indexRef.current = next; currentPageKey.current = page.key; setIndex(next);
+    indexRef.current = next; currentPageKey.current = page.key;
     const first = anchorKey && page.units.some(unit => unit.blockKey === anchorKey) ? anchorKey : page.units[0].blockKey;
     currentAnchor.current = first;
     const last = page.units[page.units.length - 1].blockKey;
@@ -95,7 +95,7 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
   function turn(direction: number) {
     const next = indexRef.current + direction;
     if (!pagesRef.current[next]) return;
-    if (settings.pageTurn === 'slide') list.current?.scrollToOffset({ offset: width * next, animated: true });
+    list.current?.scrollToOffset({ offset: width * next, animated: true });
     commit(next);
   }
   useEffect(() => {
@@ -112,7 +112,7 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
     } else next = Math.max(0, readyPages.findIndex(page => page.key === currentPageKey.current));
     if (shouldScroll || next !== indexRef.current) list.current?.scrollToOffset({ offset: next * width, animated: false });
     commit(next, currentAnchor.current);
-  }, [pages, width, settings.pageTurn]);
+  }, [pages, width]);
 
   function renderPage(page: ReaderPage) {
     const groups: { key: string; units: PageUnit[] }[] = [];
@@ -138,77 +138,22 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
   }
   const ready = readyPages.length > 0 && pendingTarget.current === null;
   return <View style={{ flex: 1 }}>
-    {ready ? settings.pageTurn === 'curl' ? <CurlPager index={index} pages={readyPages} width={width} height={height} renderPage={renderPage} onTurn={turn} onError={onError} color={colors.background} />
-      : <FlatList ref={list} data={readyPages} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={page => page.key}
+    {ready ? <FlatList ref={list} data={readyPages} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={page => page.key}
         getItemLayout={(_, itemIndex) => ({ length: width, offset: width * itemIndex, index: itemIndex })}
         initialScrollIndex={indexRef.current}
         onMomentumScrollEnd={event => commit(Math.max(0, Math.min(readyPages.length - 1, Math.round(event.nativeEvent.contentOffset.x / width))))}
         renderItem={({ item }) => renderPage(item)} />
-      : <View style={styles.loading}><ActivityIndicator color={colors.accent} /><Text style={{ color: colors.secondary, marginTop: 12 }}>{pages instanceof Error ? pages.message : '正在按当前字号排版…'}</Text></View>}
+      : <View style={styles.loading}><ActivityIndicator accessibilityLabel="正在排版" color={colors.accent} />{pages instanceof Error ? <Text style={{ color: colors.secondary, fontSize: 16, marginTop: 12 }}>{pages.message}</Text> : null}</View>}
     {/* Unbounded scroll content lets native text measurement include every line of long paragraphs. */}
     {batch.length ? <ScrollView pointerEvents="none" scrollEnabled={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ position: 'absolute', top: 0, left: 32, width: contentWidth, height: 1, opacity: 0 }} contentContainerStyle={{ width: contentWidth }}>
       {batch.map(block => <View key={`${signature}:${block.key}`}>
         <Text style={[blockTextStyle(block, settings, 'original'), { includeFontPadding: false }]} onTextLayout={event => measured(block, 'original', event.nativeEvent.lines)}>{block.paragraph.text}</Text>
-        {settings.bilingual ? <Text style={[blockTextStyle(block, settings, 'translation'), { includeFontPadding: false }]} onTextLayout={event => measured(block, 'translation', event.nativeEvent.lines)}>{sampleTranslation(book, block.paragraph.text) ?? '待翻译'}</Text> : null}
+        {settings.bilingual && sampleTranslation(book, block.paragraph.text) ? <Text style={[blockTextStyle(block, settings, 'translation'), { includeFontPadding: false }]} onTextLayout={event => measured(block, 'translation', event.nativeEvent.lines)}>{sampleTranslation(book, block.paragraph.text)}</Text> : null}
       </View>)}
     </ScrollView> : null}
-    {ready && batch.length ? <View pointerEvents="none" style={styles.preparing}><Text style={{ color: colors.secondary, fontSize: 11 }}>正在排版相邻章节…</Text></View> : null}
+    {ready && batch.length ? <View pointerEvents="none" style={styles.preparing}><ActivityIndicator accessibilityLabel="正在排版" color={colors.accent} /></View> : null}
   </View>;
 }
 
-function CurlPager({ index, pages, width, height, renderPage, onTurn, onError, color }: {
-  index: number; pages: ReaderPage[]; width: number; height: number; color: string;
-  renderPage: (page: ReaderPage) => React.ReactNode; onTurn: (direction: number) => void; onError: (error: unknown) => void;
-}) {
-  const progress = useRef(new Animated.Value(0)).current;
-  const [direction, setDirection] = useState(1);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const moving = useRef(false);
-  const state = useRef({ index, pages, width, direction, reduceMotion, onTurn });
-  state.current = { index, pages, width, direction, reduceMotion, onTurn };
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(onError);
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { listener.remove(); progress.stopAnimation(); };
-  }, []);
-  useEffect(() => { progress.stopAnimation(); progress.setValue(0); moving.current = false; }, [index, width]);
-  const responder = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.3,
-    onPanResponderGrant: () => { moving.current = false; progress.stopAnimation(); },
-    onPanResponderMove: (_, gesture) => {
-      if (moving.current) return;
-      const nextDirection = gesture.dx < 0 ? 1 : -1;
-      state.current.direction = nextDirection; setDirection(nextDirection);
-      if (!state.current.pages[state.current.index + nextDirection]) return;
-      progress.setValue(Math.min(1, Math.abs(gesture.dx) / state.current.width));
-    },
-    onPanResponderRelease: (_, gesture) => {
-      const current = state.current;
-      const advance = Boolean(current.pages[current.index + current.direction]) && (Math.abs(gesture.dx) > current.width * 0.2 || Math.abs(gesture.vx) > 0.7);
-      moving.current = true;
-      // shortcut: a rotating paper plane simulates curling; use a native iOS page-curl view for curved paper.
-      Animated.timing(progress, { toValue: advance ? 1 : 0, duration: current.reduceMotion ? 0 : 220, useNativeDriver: true }).start(({ finished }) => {
-        if (finished && advance) current.onTurn(current.direction);
-        progress.setValue(0); moving.current = false;
-      });
-    },
-    onPanResponderTerminate: () => { progress.setValue(0); moving.current = false; },
-  })).current;
-  const adjacent = pages[index + direction];
-  const top = direction === 1 ? pages[index] : adjacent;
-  const bottom = direction === 1 ? adjacent : pages[index];
-  if (reduceMotion) return <View {...responder.panHandlers} style={{ width, height }}>{renderPage(pages[index])}</View>;
-  return <View {...responder.panHandlers} style={{ width, height, overflow: 'hidden', backgroundColor: color }}>
-    {bottom ? <View style={StyleSheet.absoluteFill}>{renderPage(bottom)}</View> : null}
-    {top ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color, backfaceVisibility: 'hidden', transform: state.current.reduceMotion ? [] : [
-      { perspective: width * 3 }, { translateX: -width / 2 },
-      { rotateY: progress.interpolate({ inputRange: [0, 1], outputRange: direction === 1 ? ['0deg', '-170deg'] : ['-170deg', '0deg'] }) },
-      { translateX: width / 2 },
-    ] }]}>
-      {renderPage(top)}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.16, 0] }) }]} />
-    </Animated.View> : null}
-  </View>;
-}
 const styles = StyleSheet.create({ loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, preparing: { position: 'absolute', bottom: 5, alignSelf: 'center' } });

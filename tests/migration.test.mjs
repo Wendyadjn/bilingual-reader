@@ -30,5 +30,8 @@ test('Step 2 books survive the addition of reading settings, positions and bookm
   assert.equal((await storage.loadReaderSettings()).fontSize, 24);
   assert.equal((await storage.loadReaderSettings()).pageTurn, 'scroll');
   assert.equal((await storage.loadReaderSettings()).font, 'serif');
+  const retired = { theme: 'dark', fontSize: 26, lineHeight: 2, bilingual: false, font: 'sans', pageTurn: 'curl' };
+  await legacy.runAsync('UPDATE reader_preferences SET content = ? WHERE id = 1', JSON.stringify(retired));
+  assert.deepEqual(await storage.loadReaderSettings(), { ...retired, pageTurn: 'scroll' });
   assert.deepEqual(await storage.listBookmarks('existing'), []);
 });

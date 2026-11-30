@@ -4,7 +4,7 @@ export type ReaderSettings = {
   lineHeight: number;
   bilingual: boolean;
   font: 'serif' | 'sans';
-  pageTurn: 'scroll' | 'slide' | 'curl';
+  pageTurn: 'scroll' | 'slide';
 };
 
 export const defaultSettings: ReaderSettings = { theme: 'sepia', fontSize: 20, lineHeight: 1.7, bilingual: true, font: 'serif', pageTurn: 'scroll' };
@@ -25,7 +25,7 @@ export function validateSettings(value: unknown): ReaderSettings {
     lineHeight: typeof input?.lineHeight === 'number' && Number.isFinite(input.lineHeight) ? Math.max(1.4, Math.min(2.2, input.lineHeight)) : defaultSettings.lineHeight,
     bilingual: typeof input?.bilingual === 'boolean' ? input.bilingual : defaultSettings.bilingual,
     font: input?.font === 'sans' ? 'sans' : 'serif',
-    pageTurn: input && ['scroll', 'slide', 'curl'].includes(input.pageTurn ?? '') ? input.pageTurn! : 'scroll',
+    pageTurn: input?.pageTurn === 'slide' ? 'slide' : 'scroll',
   };
 }
 

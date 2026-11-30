@@ -5,7 +5,7 @@ import { PagedReader, type PageInfo } from '../components/PagedReader';
 import { ReaderSettings } from '../components/ReaderSettings';
 import { readingBlocks, type ReaderBlock } from '../reader/content';
 import { readingProgress, themes, type Bookmark, type ReaderSettings as Settings, type ReadingPosition } from '../reader/settings';
-import { isSampleBook, sampleTranslation } from '../translation/sample';
+import { sampleTranslation } from '../translation/sample';
 import type { BookSummary, Chapter, ChapterSummary, Paragraph } from '../types/book';
 
 type Props = {
@@ -160,12 +160,11 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
           list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
           clearTimeout(restoreTimer.current); restoreTimer.current = setTimeout(restore, 150);
         }}
-        ListFooterComponent={loadingCount ? <View style={styles.loading}><ActivityIndicator color={colors.accent} /><Text style={{ color: colors.secondary, fontSize: 12 }}>正在接入相邻章节…</Text></View> : undefined}
+        ListFooterComponent={loadingCount ? <View style={styles.loading}><ActivityIndicator accessibilityLabel="正在加载" color={colors.accent} /></View> : undefined}
         renderItem={({ item }) => item.chapterStart ? <Pressable accessibilityRole="button" onPress={() => select(item.key)} style={[styles.chapterHeader, selectedKey === item.key && { backgroundColor: colors.highlight }]}>
           <Text style={[styles.chapterNumber, { color: colors.secondary }]}>第 {item.chapterIndex + 1} 章</Text>
           <Text accessibilityRole="header" style={[styles.chapterTitle, { color: colors.text, fontFamily: settings.font === 'serif' ? 'Georgia' : undefined, fontSize: settings.fontSize + 12, lineHeight: (settings.fontSize + 12) * 1.35 }]}>{item.chapterTitle}</Text>
           {settings.bilingual && selectedKey !== item.key && sampleTranslation(book, item.chapterTitle) ? <Text style={[styles.chapterTranslation, { color: colors.secondary }]}>{sampleTranslation(book, item.chapterTitle)}</Text> : null}
-          {settings.bilingual ? <Text style={[styles.translationLabel, { color: colors.secondary }]}>{isSampleBook(book) ? '样例译文' : '译文待生成'}</Text> : null}
         </Pressable> : <BilingualParagraph paragraph={item.paragraph} translation={sampleTranslation(book, item.paragraph.text)} settings={settings} selected={selectedKey === item.key}
           bookmarked={bookmarks.some(mark => mark.chapterId === item.chapterId && mark.paragraphId === item.paragraph.id)} onPress={() => select(item.key)} />} />
         : viewport.width > 0 && viewport.height > 40 ? <PagedReader blocks={blocks} book={book} settings={settings} bookmarks={bookmarks} width={viewport.width} height={viewport.height}
@@ -178,8 +177,8 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
           accessibilityActions={settings.pageTurn === 'scroll' ? [] : [{ name: 'increment', label: '下一页' }, { name: 'decrement', label: '上一页' }]}
           onAccessibilityAction={event => pageTurn.current(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
           style={[styles.progressText, { color: colors.secondary }]}>
-          {settings.pageTurn === 'scroll' ? '连续滚动' : `${pageInfo.index + 1}/${pageInfo.count || 1} 页`}
-          {` · 第 ${active.chapterIndex + 1}/${chapters.length} 章 · ${Math.round(progress)}%`}
+          {settings.pageTurn === 'slide' ? `${pageInfo.index + 1}/${pageInfo.count || 1} 页 · ` : ''}
+          {`第 ${active.chapterIndex + 1}/${chapters.length} 章 · ${Math.round(progress)}%`}
         </Text>
       </View>
       <View style={[styles.toolbar, { backgroundColor: colors.surface }]}>
@@ -207,7 +206,7 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
                 <Text style={{ color: colors.secondary, fontSize: 12, marginBottom: 6 }}>第 {index + 1} 章</Text><Text style={{ color: item.id === active.chapterId ? colors.accent : colors.text, fontSize: 17, lineHeight: 25 }}>{item.title}</Text>
               </Pressable>} />
               : <FlatList data={bookmarks} keyExtractor={item => `${item.chapterId}:${item.paragraphId}`} contentContainerStyle={styles.sheetContent}
-                ListEmptyComponent={<Text style={{ color: colors.secondary, fontSize: 15, lineHeight: 25 }}>还没有书签。阅读时点击右上角“＋书签”，即可标记当前段落。</Text>}
+                ListEmptyComponent={<Text style={{ color: colors.secondary, fontSize: 17 }}>暂无书签</Text>}
                 renderItem={({ item }) => <Pressable accessibilityRole="button" disabled={busy} onPress={() => void navigate(item.chapterId, item.paragraphId)} style={[styles.sheetRow, { borderColor: colors.border }]}>
                   <Text numberOfLines={1} style={{ color: colors.accent, fontSize: 13, marginBottom: 8 }}>{item.chapterTitle}</Text><Text numberOfLines={3} style={{ color: colors.text, fontSize: 16, lineHeight: 25 }}>{item.excerpt}</Text>
                 </Pressable>} />}
@@ -219,7 +218,7 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
 const styles = StyleSheet.create({
   container: { flex: 1 }, readArea: { flex: 1 }, loading: { padding: 20, alignItems: 'center', gap: 8 }, topbar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingTop: 10, paddingBottom: 5, gap: 14 },
   roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, bookTitle: { flex: 1, textAlign: 'center', fontSize: 12 }, bookmarkButton: { minWidth: 64, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9 },
-  readingPage: { paddingHorizontal: 22, paddingBottom: 32 }, chapterHeader: { paddingHorizontal: 10, paddingTop: 36, paddingBottom: 27 }, chapterNumber: { fontSize: 12, letterSpacing: 2, marginBottom: 18 }, chapterTitle: { fontFamily: 'Georgia', fontWeight: '600', letterSpacing: -0.6 }, chapterTranslation: { fontSize: 20, marginTop: 12 }, translationLabel: { fontSize: 11, marginTop: 19, letterSpacing: 1 },
+  readingPage: { paddingHorizontal: 22, paddingBottom: 32 }, chapterHeader: { paddingHorizontal: 10, paddingTop: 36, paddingBottom: 27 }, chapterNumber: { fontSize: 12, letterSpacing: 2, marginBottom: 18 }, chapterTitle: { fontFamily: 'Georgia', fontWeight: '600', letterSpacing: -0.6 }, chapterTranslation: { fontSize: 20, marginTop: 12 },
   footer: { paddingHorizontal: 22, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth }, progressRow: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, progressText: { fontSize: 11, letterSpacing: 0.3 },
   toolbar: { flexDirection: 'row', alignItems: 'center', borderRadius: 28, paddingHorizontal: 9, minHeight: 52 }, tool: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center' }, toolText: { fontSize: 14, fontWeight: '500' }, divider: { width: StyleSheet.hairlineWidth, height: 17 },
   modal: { flex: 1, justifyContent: 'flex-end' }, backdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#00000055' }, sheet: { height: '75%', paddingTop: 9, paddingBottom: 36, borderTopLeftRadius: 28, borderTopRightRadius: 28 }, handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 12 }, sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 15 }, sheetContent: { paddingHorizontal: 24, paddingBottom: 24 }, sheetRow: { paddingVertical: 17, borderBottomWidth: StyleSheet.hairlineWidth },
