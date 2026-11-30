@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { registerHooks } from 'node:module';
-import { cleanup } from './sqlite-adapter.mjs';
+import { cleanup, closeConnections } from './sqlite-adapter.mjs';
 import { makeEpub } from './fixture.mjs';
 import { parseEpub } from '../src/epub/parse.ts';
 import { isEnglishBook, needsTranslation, splitTranslationText, TRANSLATION_ENGINE } from '../src/translation/text.ts';
@@ -117,4 +117,13 @@ test('unsupported languages and cancelled jobs do not invoke the native engine',
   await assert.rejects(translateBook({ ...summary, language: 'fr' }, await store.listChapters(summary.id), engine, options()), /仅支持英语/);
   const abort = new AbortController(); abort.abort();
   assert.equal(await translateBook(summary, await store.listChapters(summary.id), engine, { ...options(), signal: abort.signal }), 'paused');
+});
+
+test('translations survive closing and reopening the SQLite database', async () => {
+  closeConnections();
+  const reopened = await import('../src/storage/database.ts?translation-reopened');
+  const chapter = await reopened.loadChapter('translated', 'chapter-0');
+  assert.equal(chapter.paragraphs[0].translation, '译:Chapter One');
+  assert.equal(chapter.paragraphs[0].translationEngine, TRANSLATION_ENGINE);
+  assert.equal(chapter.paragraphs[0].text, 'Chapter One');
 });
