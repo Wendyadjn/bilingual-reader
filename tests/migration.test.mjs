@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { registerHooks } from 'node:module';
+import { cleanup, openDatabaseAsync } from './sqlite-adapter.mjs';
+
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'expo-sqlite') return { url: new URL('./sqlite-adapter.mjs', import.meta.url).href, shortCircuit: true };
+    if (specifier.startsWith('.') && context.parentURL.startsWith(new URL('../src/', import.meta.url).href)) return next(`${specifier}.ts`, context);
+    return next(specifier, context);
+  },
+});
+after(() => { hooks.deregister(); cleanup(); });
+
+test('Step 2 books survive the addition of reading settings, positions and bookmarks', async () => {
+  const legacy = await openDatabaseAsync('reader.db');
+  await legacy.execAsync(`
+    CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, language TEXT NOT NULL, chapterCount INTEGER NOT NULL, importedAt INTEGER NOT NULL);
+    CREATE TABLE chapters (bookId TEXT NOT NULL REFERENCES books(id), id TEXT NOT NULL, position INTEGER NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (bookId, id));
+  `);
+  const chapter = { id: 'chapter-0', title: 'Existing chapter', path: 'text.xhtml', paragraphs: [{ id: 'p0', kind: 'paragraph', text: 'Existing text' }] };
+  await legacy.runAsync('INSERT INTO books VALUES (?, ?, ?, ?, ?, ?)', 'existing', 'Existing book', 'Author', 'en', 1, 1);
+  await legacy.runAsync('INSERT INTO chapters VALUES (?, ?, ?, ?, ?)', 'existing', chapter.id, 0, chapter.title, JSON.stringify(chapter));
+  const storage = await import('../src/storage/database.ts');
+  assert.equal((await storage.listBooks())[0].title, 'Existing book');
+  assert.deepEqual(await storage.loadChapter('existing', chapter.id), chapter);
+  assert.equal((await storage.loadReaderSettings()).theme, 'sepia');
+  assert.deepEqual(await storage.listBookmarks('existing'), []);
+});

@@ -24,6 +24,8 @@ export type BookSummary = {
   author: string;
   language: string;
   chapterCount: number;
+  progress?: number | null;
+  lastReadAt?: number | null;
 };
 
 export type ChapterSummary = Pick<Chapter, 'id' | 'title'>;
