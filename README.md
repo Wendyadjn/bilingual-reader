@@ -45,7 +45,7 @@ Expo Go 开发预览通常需要访问 Mac 的开发服务，不能作为完全�
 
 ## GitHub 同步
 
-目标仓库名为 `bilingual-reader`，可见性为公开。远程仓库创建和授权完成前，仅有本地代码不代表已同步至 GitHub。
+公开仓库：[Wendyadjn/bilingual-reader](https://github.com/Wendyadjn/bilingual-reader)。本地 `main` 分支通过 `origin` 同步至该仓库。
 
 按功能提交，并在完成检查后推送。提交锁文件；不提交 node_modules、电子书、数据库、环境变量或签名文件。
 
