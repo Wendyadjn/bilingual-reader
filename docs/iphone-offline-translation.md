@@ -23,7 +23,8 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 1. 仍在终端中输入：
 
    ```bash
-   brew install cocoapods
+   brew install ruby@3.4
+   /opt/homebrew/opt/ruby@3.4/bin/gem install cocoapods -v 1.16.2 --no-document
    ```
 
 2. 进入项目：
@@ -36,10 +37,10 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 
    ```bash
    npx expo prebuild --platform ios --no-install
-   npx pod-install
+   env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer /opt/homebrew/opt/ruby@3.4/bin/ruby scripts/install-pods.rb install --project-directory=ios --repo-update
    ```
 
-   等待完成。这一步需要网络，会下载 Google ML Kit 等 iOS 编译依赖。不要添加 `--clean`，以免清除后面在 Xcode 中保存的签名设置。
+   当前这台 Apple Silicon Mac 使用以上兼容工具版本，脚本处理中文项目路径的 UTF-8 编码。等待完成。这一步需要网络，会下载 Google ML Kit 等 iOS 编译依赖。不要添加 `--clean`，以免清除后面在 Xcode 中保存的签名设置。
 
 4. 打开 Finder，按 `Command + Shift + G`，粘贴：
 
@@ -55,7 +56,7 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 2. Xcode 左侧点击蓝色的 **bilingualreader** 项目图标，在中间选择 **TARGETS → bilingualreader**。
 3. 打开 **Signing & Capabilities**，勾选 **Automatically manage signing**。
 4. **Team** 选择自己的 **Personal Team**。Bundle Identifier 默认为 `com.wendyadjn.bilingualreader`；若 Xcode 明确提示已被占用，可以在末尾加一段自己的字母后再试。
-5. Xcode 顶部运行目标选择连接的 iPhone。若列表中暂时没有手机，在菜单 **Window → Devices and Simulators** 中等待配对完成。
+5. Xcode 顶部运行目标选择连接的 iPhone。若列表中暂时没有手机，在菜单 **Xcode → Open Developer Tool → Device Hub** 中选择手机并等待配对完成；旧版 Xcode 的入口是 **Window → Devices and Simulators**。
 6. 在 iPhone 打开 **设置 → 隐私与安全性 → 开发者模式**，开启并按提示重启、确认。如果该选项尚未出现，先完成上一步 Xcode 的设备连接。
 
 ## 4. 安装开发版并打开项目
