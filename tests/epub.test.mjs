@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseEpub, MAX_EPUB_BYTES } from '../src/epub/parse.ts';
-import { makeEpub } from './fixture.mjs';
+import { makeEpub, makeLayoutEpub } from './fixture.mjs';
 
 test('EPUB 3 metadata, spine order, encoded paths, paragraphs and inline text', async () => {
   const progress = [];
@@ -20,6 +20,17 @@ test('EPUB 3 metadata, spine order, encoded paths, paragraphs and inline text', 
   const ids = book.chapters.flatMap(c => c.paragraphs.map(p => p.id));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(progress.length, 2);
+});
+
+test('continuous-reading sample has three chapters and preserves long paragraph end markers', async () => {
+  const book = await parseEpub(await makeLayoutEpub());
+  assert.equal(book.title, 'Continuous Reading Sample');
+  assert.equal(book.chapters.length, 3);
+  for (const [index, chapter] of book.chapters.entries()) {
+    assert.equal(chapter.paragraphs.at(-1).text, `END OF CHAPTER ${index + 1}.`);
+    assert.ok(chapter.paragraphs.at(-2).text.endsWith('END OF LONG PARAGRAPH.'));
+    assert.ok(chapter.paragraphs.at(-2).text.includes('Segment 70.'));
+  }
 });
 
 test('EPUB 2 single spine entry and missing metadata have usable fallbacks', async () => {

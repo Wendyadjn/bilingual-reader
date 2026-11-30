@@ -67,10 +67,11 @@ export default function App() {
     {book && chapter ? <ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
       settings={settings} bookmarks={bookmarks} busy={!!status} onBack={closeBook} onSettings={changeSettings} onError={reportError}
       onPosition={position => saveReadingPosition(book.id, position)}
-      onBookmark={async paragraph => {
-        await toggleBookmark(book.id, chapter.id, paragraph.id, paragraph.text);
+      onBookmark={async (chapterId, paragraph) => {
+        await toggleBookmark(book.id, chapterId, paragraph.id, paragraph.text);
         setBookmarks(await listBookmarks(book.id));
       }}
+      onLoadChapter={id => loadChapter(book.id, id)}
       onSelect={(chapterId, paragraphId) => void run('正在打开章节…', async () => {
         const content = await loadChapter(book.id, chapterId);
         setChapter(content); setTarget(previous => ({ paragraphId, revision: previous.revision + 1 }));

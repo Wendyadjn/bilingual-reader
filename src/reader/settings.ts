@@ -3,9 +3,11 @@ export type ReaderSettings = {
   fontSize: number;
   lineHeight: number;
   bilingual: boolean;
+  font: 'serif' | 'sans';
+  pageTurn: 'scroll' | 'slide' | 'curl';
 };
 
-export const defaultSettings: ReaderSettings = { theme: 'sepia', fontSize: 20, lineHeight: 1.7, bilingual: true };
+export const defaultSettings: ReaderSettings = { theme: 'sepia', fontSize: 20, lineHeight: 1.7, bilingual: true, font: 'serif', pageTurn: 'scroll' };
 export const themes = {
   white: { name: '原色', background: '#ffffff', text: '#242424', secondary: '#676767', surface: '#f3f3f5', border: '#e5e5e7', highlight: '#fff1d4', accent: '#a94b19' },
   sepia: { name: '纸页', background: '#f7f1e5', text: '#342d24', secondary: '#766b5d', surface: '#eee5d5', border: '#e0d6c6', highlight: '#efdbaf', accent: '#93471e' },
@@ -22,6 +24,8 @@ export function validateSettings(value: unknown): ReaderSettings {
     fontSize: typeof input?.fontSize === 'number' && Number.isFinite(input.fontSize) ? Math.max(16, Math.min(32, input.fontSize)) : defaultSettings.fontSize,
     lineHeight: typeof input?.lineHeight === 'number' && Number.isFinite(input.lineHeight) ? Math.max(1.4, Math.min(2.2, input.lineHeight)) : defaultSettings.lineHeight,
     bilingual: typeof input?.bilingual === 'boolean' ? input.bilingual : defaultSettings.bilingual,
+    font: input?.font === 'sans' ? 'sans' : 'serif',
+    pageTurn: input && ['scroll', 'slide', 'curl'].includes(input.pageTurn ?? '') ? input.pageTurn! : 'scroll',
   };
 }
 

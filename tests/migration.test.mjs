@@ -17,7 +17,9 @@ test('Step 2 books survive the addition of reading settings, positions and bookm
   await legacy.execAsync(`
     CREATE TABLE books (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, language TEXT NOT NULL, chapterCount INTEGER NOT NULL, importedAt INTEGER NOT NULL);
     CREATE TABLE chapters (bookId TEXT NOT NULL REFERENCES books(id), id TEXT NOT NULL, position INTEGER NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (bookId, id));
+    CREATE TABLE reader_preferences (id INTEGER PRIMARY KEY CHECK (id = 1), content TEXT NOT NULL);
   `);
+  await legacy.runAsync('INSERT INTO reader_preferences VALUES (1, ?)', JSON.stringify({ theme: 'sepia', fontSize: 24, lineHeight: 1.8, bilingual: false }));
   const chapter = { id: 'chapter-0', title: 'Existing chapter', path: 'text.xhtml', paragraphs: [{ id: 'p0', kind: 'paragraph', text: 'Existing text' }] };
   await legacy.runAsync('INSERT INTO books VALUES (?, ?, ?, ?, ?, ?)', 'existing', 'Existing book', 'Author', 'en', 1, 1);
   await legacy.runAsync('INSERT INTO chapters VALUES (?, ?, ?, ?, ?)', 'existing', chapter.id, 0, chapter.title, JSON.stringify(chapter));
@@ -25,5 +27,8 @@ test('Step 2 books survive the addition of reading settings, positions and bookm
   assert.equal((await storage.listBooks())[0].title, 'Existing book');
   assert.deepEqual(await storage.loadChapter('existing', chapter.id), chapter);
   assert.equal((await storage.loadReaderSettings()).theme, 'sepia');
+  assert.equal((await storage.loadReaderSettings()).fontSize, 24);
+  assert.equal((await storage.loadReaderSettings()).pageTurn, 'scroll');
+  assert.equal((await storage.loadReaderSettings()).font, 'serif');
   assert.deepEqual(await storage.listBookmarks('existing'), []);
 });
