@@ -7,8 +7,10 @@ import { defaultSettings, themes, type Bookmark, type ReaderSettings as Settings
 import { LibraryScreen } from './src/screens/LibraryScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 import type { BookSummary, Chapter, ChapterSummary } from './src/types/book';
+import { useOfflineTranslation } from './src/translation/useOfflineTranslation';
 
 export default function App() {
+  const translation = useOfflineTranslation();
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [book, setBook] = useState<BookSummary | null>(null);
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
@@ -65,7 +67,7 @@ export default function App() {
       <Pressable accessibilityRole="button" onPress={closeBook} disabled={!!status} style={styles.retry}><Text style={styles.errorText}>重新打开书库</Text></Pressable>
     </View> : null}
     {book && chapter ? <ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
-      settings={settings} bookmarks={bookmarks} busy={!!status} onBack={closeBook} onSettings={changeSettings} onError={reportError}
+      settings={settings} bookmarks={bookmarks} translation={translation} busy={!!status} onBack={closeBook} onSettings={changeSettings} onError={reportError}
       onPosition={position => saveReadingPosition(book.id, position)}
       onBookmark={async (chapterId, paragraph) => {
         await toggleBookmark(book.id, chapterId, paragraph.id, paragraph.text);

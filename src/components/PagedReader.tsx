@@ -2,25 +2,23 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { blockTextStyle, paginate, type MeasuredBlock, type PageUnit, type ReaderBlock, type ReaderPage } from '../reader/content';
 import { themes, type Bookmark, type ReaderSettings } from '../reader/settings';
-import { sampleTranslation } from '../translation/sample';
-import type { BookSummary } from '../types/book';
 
 type Line = { text: string; height: number };
 export type PageInfo = { index: number; count: number; turn: (direction: number) => void };
 type Props = {
-  blocks: ReaderBlock[]; book: BookSummary; settings: ReaderSettings; bookmarks: Bookmark[]; width: number; height: number;
+  blocks: ReaderBlock[]; settings: ReaderSettings; bookmarks: Bookmark[]; width: number; height: number;
   targetKey: string; selectedKey: string | null; onSelect: (key: string) => void;
   onVisible: (firstKey: string, lastKey: string) => void; onPageInfo: (info: PageInfo) => void;
   onError: (error: unknown) => void;
 };
 
-export function PagedReader({ blocks, book, settings, bookmarks, width, height, targetKey, selectedKey, onSelect, onVisible, onPageInfo, onError }: Props) {
+export function PagedReader({ blocks, settings, bookmarks, width, height, targetKey, selectedKey, onSelect, onVisible, onPageInfo, onError }: Props) {
   const colors = themes[settings.theme];
   const fontScale = useWindowDimensions().fontScale;
   const contentWidth = Math.max(1, width - 64);
   const contentHeight = Math.max(1, height - 40);
   const signature = `${contentWidth}:${contentHeight}:${fontScale}:${settings.font}:${settings.fontSize}:${settings.lineHeight}:${settings.bilingual}`;
-  const cache = useRef({ signature, measured: new Map<string, MeasuredBlock>() });
+  const cache = useRef({ signature, version: 0, measured: new Map<string, MeasuredBlock>() });
   const pendingLines = useRef(new Map<string, { original?: Line[]; translation?: Line[] }>());
   const [revision, setRevision] = useState(0);
   const currentPageKey = useRef<string | null>(null);
@@ -33,9 +31,20 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
   const callbacks = useRef({ onVisible, onPageInfo });
   callbacks.current = { onVisible, onPageInfo };
   if (cache.current.signature !== signature) {
-    cache.current = { signature, measured: new Map() };
+    cache.current = { signature, version: 0, measured: new Map() };
     pendingLines.current.clear(); currentPageKey.current = null; pendingTarget.current = targetKey;
   }
+  let textChanged = false;
+  for (const block of blocks) {
+    const cached = cache.current.measured.get(block.key);
+    if (cached && cached.block.paragraph.translation !== block.paragraph.translation) {
+      cache.current.measured.delete(block.key); textChanged = true;
+    }
+  }
+  if (textChanged) {
+    cache.current.version++; pendingLines.current.clear(); currentPageKey.current = null; pendingTarget.current = targetKey;
+  }
+  const contentVersion = cache.current.version;
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; if (frame.current !== undefined) cancelAnimationFrame(frame.current); };
@@ -44,11 +53,11 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
   const batch = blocks.filter(block => !cache.current.measured.has(block.key)).slice(0, 8);
 
   function measured(block: ReaderBlock, role: 'original' | 'translation', lines: Line[]) {
-    if (!alive.current || cache.current.signature !== signature || cache.current.measured.has(block.key)) return;
+    if (!alive.current || cache.current.signature !== signature || cache.current.version !== contentVersion || cache.current.measured.has(block.key)) return;
     const partial = pendingLines.current.get(block.key) ?? {};
     partial[role] = lines;
     pendingLines.current.set(block.key, partial);
-    const translation = sampleTranslation(book, block.paragraph.text);
+    const translation = block.paragraph.translation;
     if (!partial.original || (settings.bilingual && translation && !partial.translation)) return;
     const units: PageUnit[] = [];
     const add = (role: PageUnit['role'], text: string, height: number) => units.push({ id: `${block.key}:${units.length}`, blockKey: block.key, role, text, height });
@@ -147,9 +156,9 @@ export function PagedReader({ blocks, book, settings, bookmarks, width, height, 
     {/* Unbounded scroll content lets native text measurement include every line of long paragraphs. */}
     {batch.length ? <ScrollView pointerEvents="none" scrollEnabled={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ position: 'absolute', top: 0, left: 32, width: contentWidth, height: 1, opacity: 0 }} contentContainerStyle={{ width: contentWidth }}>
-      {batch.map(block => <View key={`${signature}:${block.key}`}>
+      {batch.map(block => <View key={`${signature}:${contentVersion}:${block.key}`}>
         <Text style={[blockTextStyle(block, settings, 'original'), { includeFontPadding: false }]} onTextLayout={event => measured(block, 'original', event.nativeEvent.lines)}>{block.paragraph.text}</Text>
-        {settings.bilingual && sampleTranslation(book, block.paragraph.text) ? <Text style={[blockTextStyle(block, settings, 'translation'), { includeFontPadding: false }]} onTextLayout={event => measured(block, 'translation', event.nativeEvent.lines)}>{sampleTranslation(book, block.paragraph.text)}</Text> : null}
+        {settings.bilingual && block.paragraph.translation ? <Text style={[blockTextStyle(block, settings, 'translation'), { includeFontPadding: false }]} onTextLayout={event => measured(block, 'translation', event.nativeEvent.lines)}>{block.paragraph.translation}</Text> : null}
       </View>)}
     </ScrollView> : null}
     {ready && batch.length ? <View pointerEvents="none" style={styles.preparing}><ActivityIndicator accessibilityLabel="正在排版" color={colors.accent} /></View> : null}

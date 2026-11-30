@@ -34,6 +34,12 @@ async function database() {
         paragraphId TEXT NOT NULL, excerpt TEXT NOT NULL, createdAt INTEGER NOT NULL,
         PRIMARY KEY (bookId, chapterId, paragraphId)
       );
+      CREATE TABLE IF NOT EXISTS paragraph_translations (
+        bookId TEXT NOT NULL, chapterId TEXT NOT NULL, paragraphId TEXT NOT NULL,
+        sourceText TEXT NOT NULL, translatedText TEXT NOT NULL, engine TEXT NOT NULL,
+        PRIMARY KEY (bookId, chapterId, paragraphId),
+        FOREIGN KEY (bookId, chapterId) REFERENCES chapters(bookId, id) ON DELETE CASCADE
+      );
     `);
     return db;
   })().catch(error => { connection = undefined; throw error; });
@@ -71,7 +77,27 @@ export async function listChapters(bookId: string): Promise<ChapterSummary[]> {
 export async function loadChapter(bookId: string, id: string): Promise<Chapter> {
   const row = await (await database()).getFirstAsync<{ content: string }>('SELECT content FROM chapters WHERE bookId = ? AND id = ?', bookId, id);
   if (!row) throw new Error('本地章节不存在，请返回书架重新打开。');
-  return JSON.parse(row.content) as Chapter;
+  const chapter = JSON.parse(row.content) as Chapter;
+  const translations = await (await database()).getAllAsync<{ paragraphId: string; sourceText: string; translatedText: string; engine: string }>(
+    'SELECT paragraphId, sourceText, translatedText, engine FROM paragraph_translations WHERE bookId = ? AND chapterId = ?', bookId, id);
+  const byId = new Map(translations.map(entry => [entry.paragraphId, entry]));
+  const title = byId.get(`title:${id}`);
+  return {
+    ...chapter,
+    ...(title?.sourceText === chapter.title ? { titleTranslation: title.translatedText, titleTranslationEngine: title.engine } : {}),
+    paragraphs: chapter.paragraphs.map(paragraph => {
+      const cached = byId.get(paragraph.id);
+      return cached?.sourceText === paragraph.text ? { ...paragraph, translation: cached.translatedText, translationEngine: cached.engine } : paragraph;
+    }),
+  };
+}
+
+export async function saveParagraphTranslation(bookId: string, chapterId: string, paragraphId: string, sourceText: string, translatedText: string, engine: string) {
+  if (!translatedText.trim()) throw new Error('译文为空，未保存。');
+  await write(async () => (await database()).runAsync(`INSERT INTO paragraph_translations (bookId, chapterId, paragraphId, sourceText, translatedText, engine)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(bookId, chapterId, paragraphId) DO UPDATE SET
+    sourceText = excluded.sourceText, translatedText = excluded.translatedText, engine = excluded.engine`,
+  bookId, chapterId, paragraphId, sourceText, translatedText, engine));
 }
 
 export async function loadReaderSettings(): Promise<ReaderSettings> {

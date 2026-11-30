@@ -2,6 +2,8 @@ export type Paragraph = {
   id: string;
   kind: 'heading' | 'paragraph';
   text: string;
+  translation?: string;
+  translationEngine?: string;
 };
 
 export type Chapter = {
@@ -9,6 +11,8 @@ export type Chapter = {
   title: string;
   path: string;
   paragraphs: Paragraph[];
+  titleTranslation?: string;
+  titleTranslationEngine?: string;
 };
 
 export type ParsedBook = {

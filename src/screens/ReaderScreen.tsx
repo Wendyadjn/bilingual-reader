@@ -5,19 +5,22 @@ import { PagedReader, type PageInfo } from '../components/PagedReader';
 import { ReaderSettings } from '../components/ReaderSettings';
 import { readingBlocks, type ReaderBlock } from '../reader/content';
 import { readingProgress, themes, type Bookmark, type ReaderSettings as Settings, type ReadingPosition } from '../reader/settings';
-import { sampleTranslation } from '../translation/sample';
+import { GoogleAttribution } from '../components/GoogleAttribution';
+import { TranslationPanel } from '../components/TranslationPanel';
+import type { TranslationController } from '../translation/useOfflineTranslation';
+import { TRANSLATION_ENGINE } from '../translation/text';
 import type { BookSummary, Chapter, ChapterSummary, Paragraph } from '../types/book';
 
 type Props = {
   book: BookSummary; chapters: ChapterSummary[]; chapter: Chapter; initialParagraphId?: string;
-  settings: Settings; bookmarks: Bookmark[]; busy: boolean; onBack: () => void;
+  settings: Settings; bookmarks: Bookmark[]; translation: TranslationController; busy: boolean; onBack: () => void;
   onSelect: (chapterId: string, paragraphId?: string) => void; onSettings: (settings: Settings) => void;
   onPosition: (position: ReadingPosition) => Promise<void>;
   onBookmark: (chapterId: string, paragraph: Paragraph) => Promise<void>;
   onLoadChapter: (id: string) => Promise<Chapter>; onError: (error: unknown) => void;
 };
 
-export function ReaderScreen({ book, chapters, chapter, initialParagraphId, settings, bookmarks, busy, onBack, onSelect, onSettings, onPosition, onBookmark, onLoadChapter, onError }: Props) {
+export function ReaderScreen({ book, chapters, chapter, initialParagraphId, settings, bookmarks, translation, busy, onBack, onSelect, onSettings, onPosition, onBookmark, onLoadChapter, onError }: Props) {
   const colors = themes[settings.theme];
   // shortcut: visited chapters stay cached within the existing book-size limit; window this cache before increasing that limit.
   const [loaded, setLoaded] = useState([chapter]);
@@ -26,7 +29,7 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   const [activeKey, setActiveKey] = useState(initialKey);
   const [tailKey, setTailKey] = useState(initialKey);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'settings' | 'contents' | 'bookmarks' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'contents' | 'bookmarks' | 'translation' | null>(null);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [loadingCount, setLoadingCount] = useState(0);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -42,6 +45,14 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   const alive = useRef(true);
   const latest = useRef({ blocks, loaded, selectedKey, onPosition, onError, onLoadChapter });
   latest.current = { blocks, loaded, selectedKey, onPosition, onError, onLoadChapter };
+  useEffect(() => {
+    const update = translation.update;
+    if (update?.bookId !== book.id) return;
+    setLoaded(previous => {
+      const next = previous.map(content => update.chapters.get(content.id) ?? content);
+      return next.some((content, index) => content !== previous[index]) ? next : previous;
+    });
+  }, [translation.update, book.id]);
   function makePosition(first: ReaderBlock, last = first): ReadingPosition {
     return { chapterId: first.chapterId, paragraphId: first.paragraph.id,
       progress: readingProgress(last.chapterIndex, chapters.length, last.paragraphIndex, last.paragraphCount) };
@@ -164,10 +175,10 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         renderItem={({ item }) => item.chapterStart ? <Pressable accessibilityRole="button" onPress={() => select(item.key)} style={[styles.chapterHeader, selectedKey === item.key && { backgroundColor: colors.highlight }]}>
           <Text style={[styles.chapterNumber, { color: colors.secondary }]}>第 {item.chapterIndex + 1} 章</Text>
           <Text accessibilityRole="header" style={[styles.chapterTitle, { color: colors.text, fontFamily: settings.font === 'serif' ? 'Georgia' : undefined, fontSize: settings.fontSize + 12, lineHeight: (settings.fontSize + 12) * 1.35 }]}>{item.chapterTitle}</Text>
-          {settings.bilingual && selectedKey !== item.key && sampleTranslation(book, item.chapterTitle) ? <Text style={[styles.chapterTranslation, { color: colors.secondary }]}>{sampleTranslation(book, item.chapterTitle)}</Text> : null}
-        </Pressable> : <BilingualParagraph paragraph={item.paragraph} translation={sampleTranslation(book, item.paragraph.text)} settings={settings} selected={selectedKey === item.key}
+          {settings.bilingual && selectedKey !== item.key && item.paragraph.translation ? <Text style={[styles.chapterTranslation, { color: colors.secondary }]}>{item.paragraph.translation}</Text> : null}
+        </Pressable> : <BilingualParagraph paragraph={item.paragraph} translation={item.paragraph.translation} settings={settings} selected={selectedKey === item.key}
           bookmarked={bookmarks.some(mark => mark.chapterId === item.chapterId && mark.paragraphId === item.paragraph.id)} onPress={() => select(item.key)} />} />
-        : viewport.width > 0 && viewport.height > 40 ? <PagedReader blocks={blocks} book={book} settings={settings} bookmarks={bookmarks} width={viewport.width} height={viewport.height}
+        : viewport.width > 0 && viewport.height > 40 ? <PagedReader blocks={blocks} settings={settings} bookmarks={bookmarks} width={viewport.width} height={viewport.height}
           targetKey={currentKey.current} selectedKey={selectedKey} onSelect={select} onVisible={visible} onError={onError}
           onPageInfo={(info: PageInfo) => { pageTurn.current = info.turn; setPageInfo(previous => previous.index === info.index && previous.count === info.count ? previous : { index: info.index, count: info.count }); }} /> : null}
     </View>
@@ -181,12 +192,15 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
           {`第 ${active.chapterIndex + 1}/${chapters.length} 章 · ${Math.round(progress)}%`}
         </Text>
       </View>
+      {settings.bilingual && loaded.some(content => content.titleTranslationEngine === TRANSLATION_ENGINE || content.paragraphs.some(paragraph => paragraph.translationEngine === TRANSLATION_ENGINE)) ? <View style={{ alignItems: 'center' }}><GoogleAttribution dark={settings.theme === 'dark'} /></View> : null}
       <View style={[styles.toolbar, { backgroundColor: colors.surface }]}>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('contents')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>目录</Text></Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="阅读外观设置" disabled={busy} onPress={() => setSheet('settings')} style={styles.tool}><Text style={{ color: colors.text, fontSize: 21, fontFamily: 'Georgia' }}>Aa</Text></Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel={settings.bilingual ? '切换为仅原文' : '切换为双语对照'} disabled={busy} onPress={() => onSettings({ ...settings, bilingual: !settings.bilingual })} style={styles.tool}><Text style={[styles.toolText, { color: colors.accent }]}>{settings.bilingual ? '双语' : '原文'}</Text></Pressable>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('translation')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>翻译</Text></Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('bookmarks')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>书签</Text></Pressable>
       </View>
@@ -197,10 +211,11 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: colors.background }]}>
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.sheetHeader}>
-            <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 21, fontWeight: '600' }}>{sheet === 'settings' ? '主题与设置' : sheet === 'contents' ? '目录' : '我的书签'}</Text>
+            <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 21, fontWeight: '600' }}>{sheet === 'settings' ? '主题与设置' : sheet === 'contents' ? '目录' : sheet === 'translation' ? '离线翻译' : '我的书签'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="关闭阅读菜单" onPress={() => setSheet(null)} style={[styles.roundButton, { backgroundColor: colors.surface }]}><Text style={{ color: colors.secondary, fontSize: 22 }}>×</Text></Pressable>
           </View>
           {sheet === 'settings' ? <ScrollView contentContainerStyle={styles.sheetContent}><ReaderSettings settings={settings} onChange={onSettings} /></ScrollView>
+            : sheet === 'translation' ? <ScrollView contentContainerStyle={styles.sheetContent}><TranslationPanel book={book} chapters={chapters} settings={settings} translation={translation} /></ScrollView>
             : sheet === 'contents' ? <FlatList data={chapters} keyExtractor={item => item.id} contentContainerStyle={styles.sheetContent}
               renderItem={({ item, index }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === active.chapterId }} disabled={busy} onPress={() => void navigate(item.id)} style={[styles.sheetRow, { borderColor: colors.border }]}>
                 <Text style={{ color: colors.secondary, fontSize: 12, marginBottom: 6 }}>第 {index + 1} 章</Text><Text style={{ color: item.id === active.chapterId ? colors.accent : colors.text, fontSize: 17, lineHeight: 25 }}>{item.title}</Text>

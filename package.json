@@ -22,6 +22,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "sample": "node scripts/create-sample.mjs",
+    "ios:device": "expo run:ios --device",
+    "ios:offline": "expo run:ios --device --configuration Release --no-bundler",
     "typecheck": "tsc --noEmit",
     "start": "expo start",
     "android": "expo start --android",

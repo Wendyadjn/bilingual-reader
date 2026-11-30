@@ -14,7 +14,7 @@ export function readingBlocks(loaded: Chapter[], chapters: ChapterSummary[]): Re
   return [...loaded].sort((a, b) => order.get(a.id)! - order.get(b.id)!).flatMap(chapter => {
     const first = chapter.paragraphs[0];
     const hasTitle = first.kind === 'heading' && first.text === chapter.title;
-    const title: Paragraph = hasTitle ? first : { id: `title:${chapter.id}`, kind: 'heading', text: chapter.title };
+    const title: Paragraph = hasTitle ? first : { id: `title:${chapter.id}`, kind: 'heading', text: chapter.title, translation: chapter.titleTranslation, translationEngine: chapter.titleTranslationEngine };
     const block = (paragraph: Paragraph, paragraphIndex: number, chapterStart: boolean): ReaderBlock => ({
       key: `${chapter.id}:${paragraph.id}`, chapterId: chapter.id, chapterTitle: chapter.title,
       chapterIndex: order.get(chapter.id)!, paragraph, paragraphIndex, paragraphCount: chapter.paragraphs.length, chapterStart,

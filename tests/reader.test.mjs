@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultSettings, readingProgress, validateSettings } from '../src/reader/settings.ts';
-import { sampleTranslation } from '../src/translation/sample.ts';
 
 test('reader settings defaults, bounds and invalid persisted values', () => {
   assert.deepEqual(validateSettings(null), defaultSettings);
@@ -25,11 +24,4 @@ test('paragraph position produces bounded progress across chapters', () => {
   assert.equal(readingProgress(1, 2, 4, 5), 100);
   assert.equal(readingProgress(0, 0, 0, 0), 0);
   assert.equal(readingProgress(2, 2, 10, 5), 100);
-});
-
-test('sample translations never appear for ordinary books', () => {
-  const sample = { title: 'Offline Reader Sample', author: 'Reader Test' };
-  assert.equal(sampleTranslation(sample, 'Hello world & friends.'), '你好，世界和朋友们。');
-  assert.equal(sampleTranslation(sample, 'unknown text'), undefined);
-  assert.equal(sampleTranslation({ ...sample, title: 'My Book' }, 'Hello world & friends.'), undefined);
 });
