@@ -1,3 +1,5 @@
+import { defaultLibrarySettings, validateLibrarySettings, type LibrarySettings } from '../library/settings';
+import { chapterTranslationComplete } from '../translation/completion';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import type { BookSummary, Chapter, ChapterSummary, ParsedBook } from '../types/book';
 import { defaultSettings, validateSettings, type Bookmark, type ReaderSettings, type ReadingPosition } from '../reader/settings';
@@ -24,6 +26,11 @@ async function database() {
         position INTEGER NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL,
         PRIMARY KEY (bookId, id)
       );
+      CREATE TABLE IF NOT EXISTS book_details (
+        bookId TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+        finished INTEGER NOT NULL DEFAULT 0, readingList INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS library_preferences (id INTEGER PRIMARY KEY CHECK (id = 1), content TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reader_preferences (id INTEGER PRIMARY KEY CHECK (id = 1), content TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reading_progress (
         bookId TEXT PRIMARY KEY REFERENCES books(id), chapterId TEXT NOT NULL,
@@ -47,7 +54,7 @@ async function database() {
 }
 
 const bookQuery = `SELECT b.id, b.title, b.author, b.language, b.chapterCount,
-  p.progress, p.updatedAt AS lastReadAt FROM books b LEFT JOIN reading_progress p ON p.bookId = b.id`;
+  b.importedAt, p.progress, p.updatedAt AS lastReadAt, COALESCE(d.finished, 0) AS finished, COALESCE(d.readingList, 0) AS readingList FROM books b LEFT JOIN reading_progress p ON p.bookId = b.id LEFT JOIN book_details d ON d.bookId = b.id`;
 
 export async function listBooks(): Promise<BookSummary[]> {
   return (await database()).getAllAsync<BookSummary>(`${bookQuery} ORDER BY b.importedAt DESC`);
@@ -134,4 +141,40 @@ export async function toggleBookmark(bookId: string, chapterId: string, paragrap
     if (existing) await txn.runAsync('DELETE FROM bookmarks WHERE bookId = ? AND chapterId = ? AND paragraphId = ?', bookId, chapterId, paragraphId);
     else await txn.runAsync('INSERT INTO bookmarks (bookId, chapterId, paragraphId, excerpt, createdAt) VALUES (?, ?, ?, ?, ?)', bookId, chapterId, paragraphId, excerpt.slice(0, 160), Date.now());
   }));
+}
+
+
+export async function isBookTranslated(bookId: string, engine: string) {
+  const chapters = await listChapters(bookId);
+  if (!chapters.length) return false;
+  for (const chapter of chapters) {
+    if (!chapterTranslationComplete(await loadChapter(bookId, chapter.id), engine)) return false;
+  }
+  return true;
+}
+export async function renameBook(bookId: string, title: string) {
+  const value = title.trim();
+  if (!value || value.length > 200) throw new Error('书名须为 1–200 个字符。');
+  await write(async () => (await database()).runAsync('UPDATE books SET title = ? WHERE id = ?', value, bookId));
+}
+export async function setBookFlag(bookId: string, flag: 'finished' | 'readingList', enabled: boolean) {
+  if (flag !== 'finished' && flag !== 'readingList') throw new Error('无效的图书状态。');
+  await write(async () => (await database()).runAsync(`INSERT INTO book_details (bookId, finished, readingList) VALUES (?, ?, ?)
+    ON CONFLICT(bookId) DO UPDATE SET ${flag} = excluded.${flag}${enabled ? (flag === 'finished' ? ', readingList = 0' : ', finished = 0') : ''}`,
+  bookId, flag === 'finished' && enabled ? 1 : 0, flag === 'readingList' && enabled ? 1 : 0));
+}
+export async function deleteBook(bookId: string) {
+  await write(async () => (await database()).withExclusiveTransactionAsync(async txn => {
+    await txn.runAsync('DELETE FROM bookmarks WHERE bookId = ?', bookId);
+    await txn.runAsync('DELETE FROM reading_progress WHERE bookId = ?', bookId);
+    await txn.runAsync('DELETE FROM chapters WHERE bookId = ?', bookId);
+    await txn.runAsync('DELETE FROM books WHERE id = ?', bookId);
+  }));
+}
+export async function loadLibrarySettings(): Promise<LibrarySettings> {
+  const row = await (await database()).getFirstAsync<{ content: string }>('SELECT content FROM library_preferences WHERE id = 1');
+  return row ? validateLibrarySettings(JSON.parse(row.content)) : defaultLibrarySettings;
+}
+export async function saveLibrarySettings(settings: LibrarySettings) {
+  await write(async () => (await database()).runAsync('INSERT INTO library_preferences (id, content) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET content = excluded.content', JSON.stringify(validateLibrarySettings(settings))));
 }

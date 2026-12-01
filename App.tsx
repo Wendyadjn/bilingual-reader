@@ -1,3 +1,6 @@
+import { removeEpub, shareOriginal } from './src/epub/manage';
+import { defaultLibrarySettings, type LibrarySettings } from './src/library/settings';
+import { loadLibrarySettings, saveLibrarySettings, renameBook, setBookFlag } from './src/storage/database';
 import { FadeIn, LoadingOverlay } from './src/components/Motion';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Appearance, Pressable, SafeAreaView, StyleSheet, Text, useColorScheme, View } from 'react-native';
@@ -12,6 +15,7 @@ import { useOfflineTranslation } from './src/translation/useOfflineTranslation';
 
 export default function App() {
   const translation = useOfflineTranslation();
+  const [librarySettings, setLibrarySettings] = useState<LibrarySettings>(defaultLibrarySettings);
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [book, setBook] = useState<BookSummary | null>(null);
   const [chapters, setChapters] = useState<ChapterSummary[]>([]);
@@ -39,8 +43,8 @@ export default function App() {
   }
   useEffect(() => {
     void run('正在打开书库…', async () => {
-      const [library, savedSettings] = await Promise.all([listBooks(), loadReaderSettings()]);
-      setBooks(library); setSettings(savedSettings);
+      const [library, savedSettings, libraryPreferences] = await Promise.all([listBooks(), loadReaderSettings(), loadLibrarySettings()]);
+      setBooks(library); setSettings(savedSettings); setLibrarySettings(libraryPreferences);
     });
   }, []);
 
@@ -82,7 +86,20 @@ export default function App() {
         const content = await loadChapter(book.id, chapterId);
         setChapter(content); setTarget(previous => ({ paragraphId, revision: previous.revision + 1 }));
       })} />
-      : <LibraryScreen settings={settings} colors={appDark ? themes.dark : themes.white} onSettings={changeSettings} books={books} busy={!!status} onOpen={openBook}
+      : <LibraryScreen librarySettings={librarySettings} onLibrarySettings={next => { setLibrarySettings(next); void saveLibrarySettings(next).catch(reportError); }}
+        onRename={(selected, title) => run('正在保存书名…', async () => { await renameBook(selected.id, title); setBooks(await listBooks()); })}
+        onFlag={(selected, flag, enabled) => run('正在保存阅读状态…', async () => { await setBookFlag(selected.id, flag, enabled); setBooks(await listBooks()); })}
+        onShare={selected => run('正在分享原书…', () => shareOriginal(selected.id))}
+        onRemove={selected => run('正在移除图书…', async () => {
+          if (translation.job?.bookId === selected.id && (translation.job.status === 'running' || translation.job.status === 'pausing')) throw new Error('请先暂停这本书的翻译，再移除。');
+          try { await removeEpub(selected.id); }
+          finally {
+            const next = await listBooks();
+            if (!next.some(item => item.id === selected.id)) translation.forgetBook(selected.id);
+            setBooks(next);
+          }
+        })}
+        settings={settings} colors={appDark ? themes.dark : themes.white} onSettings={changeSettings} books={books} busy={!!status} onOpen={openBook}
         onImport={() => void run('请选择 EPUB 文件…', async () => {
           const result = await importEpub(setStatus);
           if (!result) return;

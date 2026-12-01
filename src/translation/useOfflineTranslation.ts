@@ -58,11 +58,15 @@ export function useOfflineTranslation() {
       if (translationAvailable) void appleEngine.isReady().then(setModelReady).catch(error => setError(message(error)));
     } finally { locked.current = false; controller.current = null; }
   }
+  function forgetBook(bookId: string) {
+    setJob(previous => previous?.bookId === bookId ? null : previous);
+    setUpdate(previous => previous?.bookId === bookId ? null : previous);
+  }
   function pause() {
     if (!controller.current) return;
     controller.current.abort();
     setJob(previous => previous ? { ...previous, status: 'pausing' } : previous);
   }
-  return { available: translationAvailable, modelReady, preparing, error, job, update, prepare, start, pause, refreshModel };
+  return { available: translationAvailable, modelReady, preparing, error, job, update, prepare, start, pause, refreshModel, forgetBook };
 }
 export type TranslationController = ReturnType<typeof useOfflineTranslation>;

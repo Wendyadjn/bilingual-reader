@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { isBookTranslated } from '../storage/database';
+import { APPLE_TRANSLATION_ENGINE } from '../translation/text';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { themes, type ReaderSettings } from '../reader/settings';
 import type { TranslationController } from '../translation/useOfflineTranslation';
@@ -10,7 +13,14 @@ export function TranslationPanel({ book, chapters, settings, translation, onComp
   const job = translation.job;
   const running = job?.status === 'running' || job?.status === 'pausing';
   const progress = job?.progress;
-  const error = translation.error || (job?.status === 'error' ? job.error : '');
+  const [complete, setComplete] = useState<boolean | null>(null);
+  const [completionError, setCompletionError] = useState('');
+  useEffect(() => {
+    let alive = true; setComplete(null); setCompletionError('');
+    void isBookTranslated(book.id, APPLE_TRANSLATION_ENGINE).then(value => { if (alive) setComplete(value); }).catch(error => { if (alive) setCompletionError(error instanceof Error ? error.message : '无法读取翻译状态。'); });
+    return () => { alive = false; };
+  }, [book.id, job?.status]);
+  const error = completionError || translation.error || (job?.status === 'error' ? job.error : '');
   const status = !translation.available ? '未安装' : translation.preparing ? '下载中' : translation.modelReady ? '已就绪' : '未就绪';
   return <View style={styles.container}>
     <Pressable accessibilityRole="button" onPress={onCompare} style={[styles.button, { backgroundColor: colors.surface }]}><Text style={{ color: colors.accent, fontSize: 17 }}>样段对比</Text></Pressable>
@@ -25,6 +35,8 @@ export function TranslationPanel({ book, chapters, settings, translation, onComp
     </View> : null}
     {error ? <Text accessibilityRole="alert" style={{ color: settings.theme === 'dark' ? '#ffb4ab' : '#992d23', fontSize: 16, lineHeight: 25 }}>{error}</Text> : null}
     {running ? <Pressable accessibilityRole="button" disabled={job.status === 'pausing'} onPress={translation.pause} style={[styles.button, { backgroundColor: colors.surface }]}><Text style={{ color: colors.text, fontSize: 17 }}>{job.status === 'pausing' ? '暂停中' : '暂停'}</Text></Pressable>
+      : complete === null ? <ActivityIndicator accessibilityLabel="检查译文" color={colors.accent} />
+      : complete ? <View style={[styles.button, { backgroundColor: colors.surface }]}><Text style={{ color: colors.secondary, fontSize: 17 }}>已完成翻译</Text></View>
       : !translation.modelReady ? <Pressable accessibilityRole="button" disabled={translation.preparing} onPress={() => void translation.prepare()} style={[styles.button, { backgroundColor: colors.accent, opacity: translation.preparing ? 0.5 : 1 }]}><Text style={{ color: settings.theme === 'dark' ? '#24180e' : '#fff', fontSize: 17 }}>准备 Apple 语言包</Text></Pressable>
         : <Pressable accessibilityRole="button" onPress={() => { onStart(); void translation.start(book, chapters); }} style={[styles.button, { backgroundColor: colors.accent }]}><Text style={{ color: settings.theme === 'dark' ? '#24180e' : '#fff', fontSize: 17 }}>{job?.bookId === book.id && job.status === 'paused' ? '继续翻译全书' : '翻译全书'}</Text></Pressable>}
   </View>;

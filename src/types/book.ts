@@ -30,6 +30,9 @@ export type BookSummary = {
   chapterCount: number;
   progress?: number | null;
   lastReadAt?: number | null;
+  importedAt?: number;
+  finished?: number;
+  readingList?: number;
 };
 
 export type ChapterSummary = Pick<Chapter, 'id' | 'title'>;
