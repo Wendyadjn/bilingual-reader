@@ -22,6 +22,8 @@ export function useOfflineTranslation() {
     return () => controller.current?.abort();
   }, []);
 
+  async function refreshModel() { setModelReady(await offlineEngine.isReady()); }
+
   async function prepare() {
     if (locked.current) return;
     locked.current = true; setPreparing(true); setError('');
@@ -55,6 +57,6 @@ export function useOfflineTranslation() {
     controller.current.abort();
     setJob(previous => previous ? { ...previous, status: 'pausing' } : previous);
   }
-  return { available: translationAvailable, modelReady, preparing, error, job, update, prepare, start, pause };
+  return { available: translationAvailable, modelReady, preparing, error, job, update, prepare, start, pause, refreshModel };
 }
 export type TranslationController = ReturnType<typeof useOfflineTranslation>;

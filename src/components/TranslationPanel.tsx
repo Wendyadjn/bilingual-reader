@@ -3,8 +3,8 @@ import { themes, type ReaderSettings } from '../reader/settings';
 import type { TranslationController } from '../translation/useOfflineTranslation';
 import type { BookSummary, ChapterSummary } from '../types/book';
 
-export function TranslationPanel({ book, chapters, settings, translation }: {
-  book: BookSummary; chapters: ChapterSummary[]; settings: ReaderSettings; translation: TranslationController;
+export function TranslationPanel({ book, chapters, settings, translation, onCompare }: {
+  book: BookSummary; chapters: ChapterSummary[]; settings: ReaderSettings; translation: TranslationController; onCompare: () => void;
 }) {
   const colors = themes[settings.theme];
   const job = translation.job;
@@ -13,6 +13,7 @@ export function TranslationPanel({ book, chapters, settings, translation }: {
   const error = translation.error || (job?.status === 'error' ? job.error : '');
   const status = !translation.available ? '未安装' : translation.preparing ? '下载中' : translation.modelReady ? '已下载' : '未下载';
   return <View style={styles.container}>
+    <Pressable accessibilityRole="button" onPress={onCompare} style={[styles.button, { backgroundColor: colors.surface }]}><Text style={{ color: colors.accent, fontSize: 17 }}>样段对比</Text></Pressable>
     <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>英语</Text><Text style={{ fontSize: 18, color: colors.secondary }}>→</Text><Text style={[styles.label, { color: colors.text }]}>简体中文</Text></View>
     <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>语言包</Text><Text style={{ fontSize: 16, color: colors.secondary }}>{status}</Text></View>
     {translation.preparing ? <ActivityIndicator color={colors.accent} accessibilityLabel="下载语言包" /> : null}

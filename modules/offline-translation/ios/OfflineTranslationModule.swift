@@ -7,6 +7,16 @@ public class OfflineTranslationModule: Module {
     options: TranslatorOptions(sourceLanguage: .english, targetLanguage: .chinese)
   )
   private var translating = false
+  private var appleService: Any?
+
+  @available(iOS 26.4, *)
+  @MainActor
+  private func apple() -> AppleTranslationService {
+    if let service = appleService as? AppleTranslationService { return service }
+    let service = AppleTranslationService()
+    appleService = service
+    return service
+  }
 
   private func modelReady() -> Bool {
     // English is built into ML Kit; only the Chinese language model is downloaded.
@@ -15,6 +25,29 @@ public class OfflineTranslationModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("OfflineTranslation")
+
+    AsyncFunction("appleStatus") { (promise: Promise) in
+      Task { @MainActor in
+        if #available(iOS 26.4, *) { promise.resolve(await self.apple().status()) }
+        else { promise.resolve(["supported": false, "basicSupported": false, "basicReady": false, "smartAvailable": false, "smartReady": false, "smartStatus": "需要 iOS 26.4 或更新版本"] as [String: Any]) }
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("prepareAppleModel") { (promise: Promise) in
+      Task { @MainActor in
+        guard #available(iOS 26.4, *) else { promise.reject("APPLE_UNAVAILABLE", "样段测试需要 iOS 26.4 或更新版本。"); return }
+        guard let presenter = appContext?.utilities?.currentViewController() else { promise.reject("APPLE_NO_VIEW", "请重新打开翻译菜单。"); return }
+        self.apple().prepare(presenter: presenter, promise: promise)
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("translateAppleText") { (text: String, smart: Bool, promise: Promise) in
+      Task { @MainActor in
+        guard #available(iOS 26.4, *) else { promise.reject("APPLE_UNAVAILABLE", "样段测试需要 iOS 26.4 或更新版本。"); return }
+        do { promise.resolve(try await self.apple().translate(text, smart: smart)) }
+        catch { promise.reject("APPLE_TRANSLATION_FAILED", error.localizedDescription) }
+      }
+    }.runOnQueue(.main)
 
     AsyncFunction("isReady") { () -> Bool in
       self.modelReady()
