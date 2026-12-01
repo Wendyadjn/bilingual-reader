@@ -1,5 +1,5 @@
 import { SegmentedControl, TactilePressable as Pressable } from './Tactile';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { defaultSettings, themes, validateSettings, type ReaderSettings as Settings } from '../reader/settings';
 
 export function ReaderSettings({ settings, onChange }: { settings: Settings; onChange: (value: Settings) => void }) {
@@ -37,11 +37,7 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
       <Text style={[styles.label, { color: colors.text }]}>字体</Text>
       <View style={{ width: 158 }}><SegmentedControl options={[{ value: 'serif', label: '衬线' }, { value: 'sans', label: '简洁' }]} value={settings.font} onChange={font => change({ font })} surface={colors.surface} highlight={colors.highlight} text={colors.text} accent={colors.accent} /></View>
     </View>
-    <View style={styles.row}>
-      <Text style={[styles.label, { color: colors.text }]}>双语对照</Text>
-      <Switch accessibilityLabel="双语对照" value={settings.bilingual} onValueChange={value => change({ bilingual: value })} trackColor={{ true: '#be632b', false: colors.border }} />
-    </View>
-    <Pressable accessibilityRole="button" onPress={() => onChange({ ...defaultSettings, appearance: settings.appearance })} style={styles.reset}><Text style={{ color: colors.accent, fontSize: 15 }}>恢复默认阅读设置</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => onChange({ ...defaultSettings, appearance: settings.appearance, bilingual: settings.bilingual })} style={styles.reset}><Text style={{ color: colors.accent, fontSize: 15 }}>恢复默认阅读设置</Text></Pressable>
   </View>;
 }
 const styles = StyleSheet.create({

@@ -4,7 +4,7 @@
 
 **导入、整书翻译、阅读、书库管理及双语导出已通过 iPhone 真机验收。**语言包首次准备需要联网；安装独立应用并准备好语言包后，可在飞行模式下完成翻译、阅读和导出。导出的 EPUB 已验证可在 Apple Books 中离线打开。
 
-**动效测试版**：当前分支使用独立应用 `bilingual-reader Motion`，可与已验收稳定版并存。恢复点、动效说明和真机检查见 [动效与恢复](docs/motion.md)。
+动效升级已通过真机验收并纳入正式版，应用名称仍为 **bilingual-reader**。[版本与恢复说明](docs/motion.md)。
 
 公开仓库：[Wendyadjn/bilingual-reader](https://github.com/Wendyadjn/bilingual-reader)。
 
@@ -22,24 +22,23 @@
 | 书库管理 | 网格／列表，按最近阅读、书名、作者、添加时间排序；支持欲读、已读筛选 |
 | 单书菜单 | 分享原书、欲读清单、已读标记、重命名、确认移除 |
 | 双语导出 | 生成包含目录、原文和译文的新 EPUB，通过系统分享保存到“文件”或交给 Books |
-| 样段对比 | 对比 Google、Apple 基础和可用时的 Apple 智能优先；不覆盖正式译文 |
 
 ## 在 iPhone 上使用
 
 ### 导入和翻译
 
 1. 从手机桌面打开已安装的 **bilingual-reader**，点书库右上角 **＋**，选择本地英语 EPUB。
-2. 打开图书，点 **翻译**，确认 **Apple 基础 · 已就绪**，再点 **翻译全书**。
+2. 打开图书，点底部 **翻译**，自动开始 Apple 基础整书翻译并显示双语；首次缺少语言包时按系统提示准备。
 3. 若语言包未就绪，先联网准备。应用内准备一直转圈时，可在系统 **设置 → App → 翻译 → 已下载的语言** 中下载英语、简体中文，然后返回阅读器。
-4. 译文会逐步出现在原文下方。可暂停后继续；退出重开后再次启动翻译，会跳过已保存的 Apple 译文。
-5. 全书完成后显示 **已完成翻译**，重启后仍能识别完成状态。
+4. 再点 **翻译**，立即恢复仅原文并暂停未完成任务；再次开启会复用缓存并继续。
+5. 全书完成后，开关只改变译文显示；已有有效译文不会重新翻译。
 
 准备语言包后，翻译过程不需要连接 Mac、Expo Go、VPN 或在线 AI API。翻译较长图书时保持应用在前台；目前不保证后台持续翻译。
 
 ### 阅读和管理
 
 - 点 **Aa** 调整字号、行距、字体、纸张主题，以及滚动／滑动方式。
-- 点 **双语／原文** 切换显示；点段落可高亮并暂时只看该段原文。
+- 点 **翻译** 开启自动翻译与双语显示，再点恢复原文；长按段落可高亮并暂时只看该段原文，轻点正文显隐工具栏。
 - 点 **目录** 或 **书签** 跳转；从屏幕左边缘向右滑返回。正文中间的横滑仍用于分页。
 - 书库点 **排序与显示** 切换布局和排序；点书封旁 **…** 或长按书封打开单书菜单。
 - **移除** 需再次确认，会删除应用内副本、译文、书签和阅读位置；导入前的原文件保留。正在翻译的书需要先暂停。
@@ -73,7 +72,6 @@
 ```bash
 git clone https://github.com/Wendyadjn/bilingual-reader.git
 cd bilingual-reader
-git switch feat/reader-motion
 npm ci
 npm run typecheck
 npm test
@@ -130,7 +128,7 @@ npm run sample
 
 Apple 译文按来源标识缓存，暂停或失败不会清空已完成结果。旧 Google 译文仅在对应 Apple 译文完整生成并保存后才替换；不保存被替换后的译文历史。
 
-**Google 和 Apple 智能优先保留在“翻译 → 样段对比”。**智能优先是否可请求取决于系统、设备、地区及 Apple Intelligence 状态；它是偏好策略，不能据此保证实际模型身份。在已测小说样段中，Apple 基础整体更适合当前阅读需求，但不代表所有文本都具有同样效果。
+正式版只保留 Apple 基础，不再提供翻译引擎对比或段落比较，也不包含 Google 翻译 SDK。
 
 目前未接入在线 AI API，没有 API 密钥配置或在线翻译用量费用。翻译并非词典逐词替换，也未提供单词查词功能。
 
@@ -141,8 +139,8 @@ Apple 译文按来源标识缓存，暂停或失败不会清空已完成结果�
 | `App.tsx` | 书库与阅读流程、全局设置及导出操作 |
 | `src/screens`、`src/components` | 书库、阅读器、菜单和双语排版 |
 | `src/epub` | EPUB 导入解析、原书管理、双语打包与分享 |
-| `src/translation` | 整书任务、样段对比、完成状态与原生桥接 |
-| `modules/offline-translation/ios` | Apple Translation 与 Google ML Kit |
+| `src/translation` | 整书任务、开关请求、缓存与原生桥接 |
+| `modules/offline-translation/ios` | Apple Translation 基础策略 |
 | `src/reader`、`src/library` | 阅读进度、分页、主题、书库排序与筛选 |
 | `src/storage` | SQLite 数据及迁移 |
 | `tests` | 自动回归测试 |
@@ -172,6 +170,5 @@ Apple 译文按来源标识缓存，暂停或失败不会清空已完成结果�
 
 - [Xcode、免费签名与 iPhone 安装](docs/iphone-offline-translation.md)
 - [Apple 整书翻译与断网验收](docs/apple-full-book.md)
-- [翻译样段对比](docs/apple-translation-test.md)
 - [书库管理](docs/library-management.md)
 - [双语 EPUB 导出与 Apple Books 复验](docs/bilingual-export.md)

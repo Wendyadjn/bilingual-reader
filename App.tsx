@@ -93,7 +93,7 @@ export default function App() {
   }
   function exportBook(selected: BookSummary) {
     return run('正在生成双语 EPUB…', async () => {
-      if (translation.job?.bookId === selected.id && (translation.job.status === 'running' || translation.job.status === 'pausing')) throw new Error('请先暂停翻译，再导出。');
+      if (translation.job?.bookId === selected.id && (translation.job.status === 'running' || translation.job.status === 'pausing')) throw new Error('请先关闭“翻译”，等待当前段落处理完成后再导出。');
       await exportBilingualBook(selected.id, setStatus);
     });
   }
@@ -127,7 +127,7 @@ export default function App() {
         onFlag={(selected, flag, enabled) => run('正在保存阅读状态…', async () => { await setBookFlag(selected.id, flag, enabled); setBooks(await listBooks()); })}
         onShare={selected => run('正在分享原书…', () => shareOriginal(selected.id))}
         onRemove={selected => run('正在移除图书…', async () => {
-          if (translation.job?.bookId === selected.id && (translation.job.status === 'running' || translation.job.status === 'pausing')) throw new Error('请先暂停这本书的翻译，再移除。');
+          if (translation.job?.bookId === selected.id && (translation.job.status === 'running' || translation.job.status === 'pausing')) throw new Error('请先关闭这本书的“翻译”，再移除。');
           try { await removeEpub(selected.id); }
           finally {
             const next = await listBooks();

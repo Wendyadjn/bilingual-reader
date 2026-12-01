@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { MotionSheet } from '../components/MotionSheet';
 import { BookmarkFill, ReadingChrome, SheetBackground, TactilePressable as Pressable } from '../components/Tactile';
-import { TranslationComparison } from '../components/TranslationComparison';
 import { SwipeBack } from '../components/Motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, FlatList, ScrollView, StyleSheet, Text, View, type FlatListProps } from 'react-native';
@@ -11,7 +10,6 @@ import { ReaderSettings } from '../components/ReaderSettings';
 import { readingBlocks, type ReaderBlock } from '../reader/content';
 import { readingProgress, themes, type Bookmark, type ReaderSettings as Settings, type ReadingPosition } from '../reader/settings';
 import { GoogleAttribution } from '../components/GoogleAttribution';
-import { TranslationPanel } from '../components/TranslationPanel';
 import type { TranslationController } from '../translation/useOfflineTranslation';
 import { TRANSLATION_ENGINE } from '../translation/text';
 import type { BookSummary, Chapter, ChapterSummary, Paragraph } from '../types/book';
@@ -34,10 +32,19 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   const [activeKey, setActiveKey] = useState(initialKey);
   const [tailKey, setTailKey] = useState(initialKey);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'settings' | 'contents' | 'bookmarks' | 'translation' | 'comparison' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'contents' | 'bookmarks' | null>(null);
+  const [translationRequested, setTranslationRequested] = useState(false);
+  const translating = translation.job?.bookId === book.id && (translation.job.status === 'running' || translation.job.status === 'pausing');
+  const translationOn = settings.bilingual && (translationRequested || translating || loaded.some(content => content.titleTranslation || content.paragraphs.some(paragraph => paragraph.translation)));
   useEffect(() => {
-    if (sheet === 'translation') void translation.refreshModel().catch(onError);
-  }, [sheet]);
+    if (translation.job?.bookId === book.id && translation.job.status === 'error') onError(new Error(translation.job.error));
+  }, [translation.job?.bookId, translation.job?.status, translation.job?.error]);
+  function toggleTranslation() {
+    const enabled = !translationOn;
+    setSelectedKey(null); setTranslationRequested(enabled); onSettings({ ...settings, bilingual: enabled });
+    if (enabled) void translation.start(book, chapters);
+    else translation.pause();
+  }
   const [chromeShown, setChromeShown] = useState(true);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [loadingCount, setLoadingCount] = useState(0);
@@ -208,9 +215,9 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="阅读外观设置" disabled={busy} onPress={() => setSheet('settings')} style={styles.tool}><Text style={{ color: colors.text, fontSize: 21, fontFamily: 'Georgia' }}>Aa</Text></Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Pressable accessibilityRole="button" accessibilityLabel={settings.bilingual ? '切换为仅原文' : '切换为双语对照'} disabled={busy} onPress={() => onSettings({ ...settings, bilingual: !settings.bilingual })} style={styles.tool}><Text style={[styles.toolText, { color: colors.accent }]}>{settings.bilingual ? '双语' : '原文'}</Text></Pressable>
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('translation')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>翻译</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={translationOn ? '关闭翻译，显示原文' : '翻译并显示双语'} accessibilityState={{ selected: translationOn, busy: translating }} disabled={busy} onPress={toggleTranslation} style={[styles.tool, { backgroundColor: translationOn ? colors.highlight : 'transparent', borderRadius: 20, flexDirection: 'row', gap: 4 }]}>
+          {translating && translationOn ? <ActivityIndicator size="small" color={colors.accent} /> : null}<Text style={[styles.toolText, { color: translationOn ? colors.accent : colors.text }]}>翻译</Text>
+        </Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('bookmarks')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>书签</Text></Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -219,12 +226,10 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
     </View></ReadingChrome>
     </SheetBackground>
     <MotionSheet visible={sheet !== null} onClose={() => setSheet(null)} handleColor={colors.border} style={[styles.sheet, { backgroundColor: colors.background }]} header={<View style={styles.sheetHeader}>
-            <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 21, fontWeight: '600' }}>{sheet === 'settings' ? '主题与设置' : sheet === 'contents' ? '目录' : sheet === 'comparison' ? '样段对比' : sheet === 'translation' ? '离线翻译' : '我的书签'}</Text>
+            <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 21, fontWeight: '600' }}>{sheet === 'settings' ? '主题与设置' : sheet === 'contents' ? '目录' : '我的书签'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="关闭阅读菜单" onPress={() => setSheet(null)} style={[styles.roundButton, { backgroundColor: colors.surface }]}><Text style={{ color: colors.secondary, fontSize: 22 }}>×</Text></Pressable>
           </View>}>
           {sheet === 'settings' ? <ScrollView contentContainerStyle={styles.sheetContent}><ReaderSettings settings={settings} onChange={onSettings} /></ScrollView>
-            : sheet === 'comparison' ? <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}><TranslationComparison source={selected.paragraph.kind === 'heading' ? blocks.slice(blocks.indexOf(selected) + 1).find(item => item.paragraph.kind !== 'heading')?.paragraph.text ?? selected.paragraph.text : selected.paragraph.text} settings={settings} translationBusy={translation.preparing || translation.job?.status === 'running' || translation.job?.status === 'pausing'} /></ScrollView>
-            : sheet === 'translation' ? <ScrollView contentContainerStyle={styles.sheetContent}><TranslationPanel onStart={() => { setSelectedKey(null); onSettings({ ...settings, bilingual: true }); }} onCompare={() => setSheet('comparison')} book={book} chapters={chapters} settings={settings} translation={translation} /></ScrollView>
             : sheet === 'contents' ? <FlatList data={chapters} keyExtractor={item => item.id} contentContainerStyle={styles.sheetContent}
               renderItem={({ item, index }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === active.chapterId }} disabled={busy} onPress={() => void navigate(item.id)} style={[styles.sheetRow, { borderColor: colors.border }]}>
                 <Text style={{ color: colors.secondary, fontSize: 12, marginBottom: 6 }}>第 {index + 1} 章</Text><Text style={{ color: item.id === active.chapterId ? colors.accent : colors.text, fontSize: 17, lineHeight: 25 }}>{item.title}</Text>

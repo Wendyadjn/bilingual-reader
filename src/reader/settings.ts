@@ -8,7 +8,7 @@ export type ReaderSettings = {
   pageTurn: 'scroll' | 'slide';
 };
 
-export const defaultSettings: ReaderSettings = { appearance: 'system', theme: 'sepia', fontSize: 20, lineHeight: 1.7, bilingual: true, font: 'serif', pageTurn: 'scroll' };
+export const defaultSettings: ReaderSettings = { appearance: 'system', theme: 'sepia', fontSize: 20, lineHeight: 1.7, bilingual: false, font: 'serif', pageTurn: 'scroll' };
 export const themes = {
   white: { name: '原色', background: '#ffffff', text: '#242424', secondary: '#676767', surface: '#f3f3f5', border: '#e5e5e7', highlight: '#fff1d4', accent: '#a94b19' },
   sepia: { name: '纸页', background: '#f7f1e5', text: '#342d24', secondary: '#766b5d', surface: '#eee5d5', border: '#e0d6c6', highlight: '#efdbaf', accent: '#93471e' },

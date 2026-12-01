@@ -1,12 +1,12 @@
 # 动效测试版与恢复
 
-稳定版保留在 GitHub 标签 `stable/offline-reader-2026-12-01`、分支 `release/offline-reader-v1`，对应提交 `d27f354`。动效开发在 `feat/reader-motion`，验收前不合并主分支。
+稳定版保留在 GitHub 标签 `stable/offline-reader-2026-12-01`、分支 `release/offline-reader-v1`，对应提交 `d27f354`。动效升级已于 2026-12-02 真机验收通过，纳入正式版。验收时的独立 Motion 版保存在标签 `stable/motion-2026-12-02`。
 
-## 两个应用并存
+## 正式版与恢复点
 
 - 稳定版：`bilingual-reader`，标识 `com.wendyadjn.bilingualreader`。
 - 动效版：`bilingual-reader Motion`，标识 `com.wendyadjn.bilingualreader.motion`。
-- 两者书库独立；首次安装测试版时从本地备份复制书库，之后的阅读、书签和移除操作分别保存。
+- 当前更新覆盖正式版，保留其书库；独立 Motion 版暂时保留，两者书库仍分别保存。
 - 免费 Personal Team 签名过期后需重新签名安装；不要卸载稳定版。
 
 本机完整备份位于 `/Users/jianrunlu/Documents/ChatGPT/图书/backups/stable-2026-12-01/`，包含 Git 历史、稳定版签名安装包及手机数据。数据和签名只保留本机，不上传仓库。
@@ -40,10 +40,10 @@ Reanimated 4.7.1、Worklets 0.13.0 与 Gesture Handler 3.3.0 使用 Expo SDK 58 
 
 ## 真机检查
 
-1. 从桌面打开 **bilingual-reader Motion**，确认书库、译文和进度存在。
+1. 从桌面打开 **bilingual-reader**，确认书库、译文和进度存在。
 2. 从继续阅读、网格、列表分别打开一本书，再点返回或从左边缘右滑，检查封面回到对应位置。
 3. 轻点正文显隐工具栏，长按切换原文；横向翻页和连续跨章滚动应保持位置，工具栏显隐不应跳页。
-4. 打开目录、设置、书签、翻译及单书菜单：拖动标题区域，短拖应回弹，长拖或向下快甩应关闭；内容区仍可滚动，点外部关闭。
+4. 打开目录、设置、书签及单书菜单：拖动标题区域，短拖应回弹，长拖或向下快甩应关闭；内容区仍可滚动，点外部关闭。
 5. 切换字体、主题、书库筛选并添加书签；检查选中状态、按压反馈和持久化。
 6. 在 iPhone“设置 → 辅助功能 → 动态效果”打开“减弱动态效果”，重新打开测试版检查简化过渡。
 7. 开飞行模式，检查阅读、已有语言包翻译和双语 EPUB 导出。测试完成后直接返回桌面即可，无需保持 Mac 连接。

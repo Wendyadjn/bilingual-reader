@@ -1,6 +1,6 @@
 # Step 4：在自己的 iPhone 安装并测试离线翻译
 
-当前整书翻译已切换为 Apple 基础，支持英语到简体中文；Google ML Kit 保留在样段对比中。完整断网整书测试见 [Apple 全文验收](apple-full-book.md)。联网下载语言包后，翻译计算在手机上完成，译文逐段保存到 SQLite。可以暂停后继续，重启后也能复用已保存的译文。尚未实现 EPUB 导出。
+当前整书翻译已切换为 Apple 基础，支持英语到简体中文；正式版不再包含翻译引擎对比入口。完整断网整书测试见 [Apple 全文验收](apple-full-book.md)。联网下载语言包后，翻译计算在手机上完成，译文逐段保存到 SQLite。可以暂停后继续，重启后也能复用已保存的译文。支持本地双语 EPUB 导出。
 
 Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应用。没有 Apple Developer 付费会员也可以使用 Mac、Xcode 和自己的 Apple 账号安装到自己的 iPhone。以下按第一次操作说明。
 
@@ -40,7 +40,7 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
    env LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer /opt/homebrew/opt/ruby@3.4/bin/ruby scripts/install-pods.rb install --project-directory=ios --repo-update
    ```
 
-   当前这台 Apple Silicon Mac 使用以上兼容工具版本，脚本处理中文项目路径的 UTF-8 编码。等待完成。这一步需要网络，会下载 Google ML Kit 等 iOS 编译依赖。不要添加 `--clean`，以免清除后面在 Xcode 中保存的签名设置。
+   当前这台 Apple Silicon Mac 使用以上兼容工具版本，脚本处理中文项目路径的 UTF-8 编码。等待完成。这一步需要网络，会下载 iOS 编译依赖。不要添加 `--clean`，以免清除后面在 Xcode 中保存的签名设置。
 
 4. 打开 Finder，按 `Command + Shift + G`，粘贴：
 
@@ -48,14 +48,14 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
    /Users/jianrunlu/Documents/ChatGPT/图书/bilingual-reader/ios
    ```
 
-5. 双击当前生成的 **bilingualreaderMotion.xcworkspace**（稳定版为 `bilingualreader.xcworkspace`），不要打开 `.xcodeproj`。
+5. 双击当前生成的 **bilingualreader.xcworkspace**，不要打开 `.xcodeproj`。
 
 ## 3. 设置免费签名与连接手机
 
 1. 用数据线连接 iPhone 和 Mac。解锁手机；如果询问是否信任电脑，选择“信任”。
-2. Xcode 左侧点击蓝色的 **bilingualreaderMotion** 项目图标，在中间选择 **TARGETS → bilingualreaderMotion**（稳定版名称为 `bilingualreader`）。
+2. Xcode 左侧点击蓝色的 **bilingualreader** 项目图标，在中间选择 **TARGETS → bilingualreader**。
 3. 打开 **Signing & Capabilities**，勾选 **Automatically manage signing**。
-4. **Team** 选择自己的 **Personal Team**。动效版 Bundle Identifier 默认为 `com.wendyadjn.bilingualreader.motion`（稳定版为 `com.wendyadjn.bilingualreader`）；若 Xcode 明确提示已被占用，可以在末尾加一段自己的字母后再试。
+4. **Team** 选择自己的 **Personal Team**。Bundle Identifier 默认为 `com.wendyadjn.bilingualreader`；若 Xcode 明确提示已被占用，可以在末尾加一段自己的字母后再试。
 5. Xcode 顶部运行目标选择连接的 iPhone。若列表中暂时没有手机，在菜单 **Xcode → Open Developer Tool → Device Hub** 中选择手机并等待配对完成；旧版 Xcode 的入口是 **Window → Devices and Simulators**。
 6. 在 iPhone 打开 **设置 → 隐私与安全性 → 开发者模式**，开启并按提示重启、确认。如果该选项尚未出现，先完成上一步 Xcode 的设备连接。
 
@@ -83,8 +83,8 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 1. 在阅读器书库点击“＋”，从手机“文件”中导入英语 EPUB。可使用 `local-data/reader-sample.epub`，也可以使用已有的无 DRM 英语图书。
 2. 打开图书，点击底部 **翻译**。
 3. 保持手机连接 Wi-Fi，点击 **准备 Apple 语言包**，等待状态变为“已下载”。下载失败会显示错误，不会用伪译文替代。
-4. 点击 **翻译全书**，观察章节和段落计数。
-5. 点击“暂停”，等待变为“已暂停”，再点击 **翻译全书** 继续。已完成段落会从缓存读取。
+4. 点击底部 **翻译**，自动开始翻译并显示双语。首次缺少语言包时按系统提示准备。
+5. 再点 **翻译** 切回原文并暂停；再次开启会复用缓存并继续。
 6. 关闭面板，确认中文出现在对应原文下。每个章节完成、暂停或出现错误时，当前已保存结果会刷新到阅读器；未完成的段落保持原文。
 7. 分别测试“滚动”“滑动”。章节加入译文后，分页会按当前文字重新排版，阅读锚点仍使用原段落 ID。检查书签仍能跳回原段落。
 
@@ -116,12 +116,10 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 ## 当前验证范围
 
 - TypeScript、翻译调度、拆分、缓存、暂停续译、失败保留和数据库重开测试可在 Mac/CI 验证。
-- 自动测试的翻译引擎使用确定性替身，只验证流程，不代表 Google 模型的翻译质量已验证。
+- 自动测试的翻译引擎使用确定性替身，只验证流程，不代表 Apple 模型的翻译质量已验证。
 - 自定义原生模块可由 Expo Autolinking 识别；iOS 原生编译使用 GitHub Mac 工作流单独检查。
 - 本机已使用 Xcode 27.2 完成 Release 编译、免费账号签名与 iPhone 安装；首次启动仍需手机手动信任开发者。模型下载和飞行模式推理尚待真机验收。
 
 ## 翻译来源与隐私
 
-正式整书翻译由 Apple Translation 提供；样段对比中的 Google 结果由设备端 ML Kit 提供，并展示 Google 官方来源标识。输入文本和输出译文在设备上处理。根据 Google 的说明，SDK 在联网时可能获取模型或兼容性更新，并发送性能和使用指标；这与正文翻译计算分开。离线测试必须在语言包已准备的前提下进行。
-
-参考：[ML Kit iOS 翻译](https://developers.google.com/ml-kit/language/translation/ios)、[ML Kit 隐私说明](https://developers.google.com/ml-kit/terms)、[翻译来源标识要求](https://developers.google.com/ml-kit/language/translation/translation-terms)、[Google Translate](https://translate.google.com/)、[Apple 免费账号说明](https://developer.apple.com/help/account/basics/about-your-developer-account)、[Expo 本机构建](https://docs.expo.dev/guides/local-app-development/)。
+正式整书翻译由 Apple Translation 的基础策略提供，计算在设备上完成。当前原生模块不再包含 Google 翻译 SDK 或 Apple 智能优先试验。旧版保存的 Google 译文仍保留必要来源标识，逐段成功升级后由 Apple 译文替换。

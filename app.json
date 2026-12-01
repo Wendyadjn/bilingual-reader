@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "bilingual-reader Motion",
+    "name": "bilingual-reader",
     "slug": "bilingual-reader",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.wendyadjn.bilingualreader.motion",
+      "bundleIdentifier": "com.wendyadjn.bilingualreader",
       "supportsTablet": true
     },
     "android": {

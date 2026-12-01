@@ -173,6 +173,34 @@ test('Apple translates and persists every chapter with independent progressive s
   assert.equal(snapshots[0].paragraphs[1].translation, undefined);
 });
 
+test('one-tap translation prepares a missing model once and cached rereads never download', async () => {
+  const summary = await book('auto-prepare');
+  const chapters = await store.listChapters(summary.id);
+  let ready = false;
+  let preparations = 0;
+  const engine = { id: APPLE_TRANSLATION_ENGINE, async isReady() { return ready; }, async translateText(text) { assert.equal(ready, true); return `译:${text}`; } };
+  await translateBook(summary, chapters, engine, { ...options(), async prepareModel() { preparations++; ready = true; } });
+  assert.equal(preparations, 1);
+  assert.equal(await store.isBookTranslated(summary.id, APPLE_TRANSLATION_ENGINE), true);
+  await translateBook(summary, chapters, { ...engine, async isReady() { assert.fail('Cached translations do not need the model'); } }, { ...options(), async prepareModel() { assert.fail('Cached translations do not download'); } });
+});
+
+test('turning translation off during model preparation prevents paragraph translation', async () => {
+  const summary = await book('cancel-prepare');
+  const chapters = await store.listChapters(summary.id);
+  const abort = new AbortController();
+  let prepared;
+  let release;
+  const preparing = new Promise(resolve => { prepared = resolve; });
+  const task = translateBook(summary, chapters, { id: APPLE_TRANSLATION_ENGINE, async isReady() { return false; }, async translateText() { assert.fail('Canceled request must not translate'); } }, {
+    ...options(), signal: abort.signal, prepareModel() { prepared(); return new Promise(resolve => { release = resolve; }); },
+  });
+  await preparing;
+  abort.abort(); release();
+  assert.equal(await task, 'paused');
+  assert.equal(await store.isBookTranslated(summary.id, APPLE_TRANSLATION_ENGINE), false);
+});
+
 test('translations survive closing and reopening the SQLite database', async () => {
   closeConnections();
   const reopened = await import('../src/storage/database.ts?translation-reopened');

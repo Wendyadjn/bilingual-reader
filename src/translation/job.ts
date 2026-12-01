@@ -6,6 +6,7 @@ import { isEnglishBook, needsTranslation, splitTranslationText } from './text';
 export type TranslationProgress = { chapterIndex: number; chapterCount: number; completed: number; total: number };
 type Options = {
   signal: AbortSignal;
+  prepareModel?: () => Promise<void>;
   onProgress: (progress: TranslationProgress) => void;
   onChapter: (chapter: Chapter) => void;
 };
@@ -30,7 +31,13 @@ export async function translateBook(book: BookSummary, chapters: ChapterSummary[
         if (options.signal.aborted) return 'paused';
         if (!needsTranslation(paragraph.text) || (paragraph.translation && paragraph.translationEngine === engine.id)) { completed++; report(); continue; }
         if (!modelChecked) {
-          if (!await engine.isReady()) throw new Error('请先下载语言包。');
+          let ready = await engine.isReady();
+          if (!ready && options.prepareModel) {
+            await options.prepareModel();
+            if (options.signal.aborted) return 'paused';
+            ready = await engine.isReady();
+          }
+          if (!ready) throw new Error('请先下载语言包。');
           modelChecked = true;
         }
         const translatedLines: string[] = [];
