@@ -38,7 +38,7 @@
 
 自动测试检查首个 ZIP 条目为未压缩的 mimetype、XML 完整性、OPF 元数据与资源清单、spine 顺序、EPUB 导航与 NCX、Unicode/特殊字符、章节标题去重、Google 标识内嵌、重新导入解析，以及分享回调结束后文件仍可读、失败时清理本次文件、旧缓存过期规则和源数据不变。
 
-这些检查不等于 Apple Books 真机验收，也不等于完整 EPUBCheck 认证。iOS 分享面板、本地保存、Apple Books 的实际排版与飞行模式打开仍需按上面步骤验证。
+当前版本已通过 iPhone 断网导出、本地保存和 Apple Books 打开的真机验收；上面的步骤保留用于后续更新复验。自动结构检查不等于完整 EPUBCheck 认证。
 
 格式参考：[W3C EPUB](https://www.w3.org/TR/epub/latest/)、[EPUB OCF](https://www.w3.org/publishing/epub32/epub-ocf.html)。
 
