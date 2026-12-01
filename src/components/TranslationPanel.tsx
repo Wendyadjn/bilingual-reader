@@ -1,7 +1,8 @@
+import { TactilePressable as Pressable } from './Tactile';
 import { useEffect, useState } from 'react';
 import { isBookTranslated } from '../storage/database';
 import { APPLE_TRANSLATION_ENGINE } from '../translation/text';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { themes, type ReaderSettings } from '../reader/settings';
 import type { TranslationController } from '../translation/useOfflineTranslation';
 import type { BookSummary, ChapterSummary } from '../types/book';

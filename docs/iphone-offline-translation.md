@@ -48,14 +48,14 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
    /Users/jianrunlu/Documents/ChatGPT/图书/bilingual-reader/ios
    ```
 
-5. 双击 **bilingualreader.xcworkspace**，不要打开 `.xcodeproj`。
+5. 双击当前生成的 **bilingualreaderMotion.xcworkspace**（稳定版为 `bilingualreader.xcworkspace`），不要打开 `.xcodeproj`。
 
 ## 3. 设置免费签名与连接手机
 
 1. 用数据线连接 iPhone 和 Mac。解锁手机；如果询问是否信任电脑，选择“信任”。
-2. Xcode 左侧点击蓝色的 **bilingualreader** 项目图标，在中间选择 **TARGETS → bilingualreader**。
+2. Xcode 左侧点击蓝色的 **bilingualreaderMotion** 项目图标，在中间选择 **TARGETS → bilingualreaderMotion**（稳定版名称为 `bilingualreader`）。
 3. 打开 **Signing & Capabilities**，勾选 **Automatically manage signing**。
-4. **Team** 选择自己的 **Personal Team**。Bundle Identifier 默认为 `com.wendyadjn.bilingualreader`；若 Xcode 明确提示已被占用，可以在末尾加一段自己的字母后再试。
+4. **Team** 选择自己的 **Personal Team**。动效版 Bundle Identifier 默认为 `com.wendyadjn.bilingualreader.motion`（稳定版为 `com.wendyadjn.bilingualreader`）；若 Xcode 明确提示已被占用，可以在末尾加一段自己的字母后再试。
 5. Xcode 顶部运行目标选择连接的 iPhone。若列表中暂时没有手机，在菜单 **Xcode → Open Developer Tool → Device Hub** 中选择手机并等待配对完成；旧版 Xcode 的入口是 **Window → Devices and Simulators**。
 6. 在 iPhone 打开 **设置 → 隐私与安全性 → 开发者模式**，开启并按提示重启、确认。如果该选项尚未出现，先完成上一步 Xcode 的设备连接。
 

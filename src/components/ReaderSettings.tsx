@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { SegmentedControl, TactilePressable as Pressable } from './Tactile';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 import { defaultSettings, themes, validateSettings, type ReaderSettings as Settings } from '../reader/settings';
 
 export function ReaderSettings({ settings, onChange }: { settings: Settings; onChange: (value: Settings) => void }) {
@@ -7,15 +8,7 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
   return <View style={styles.container}>
     <View style={styles.section}>
       <Text style={[styles.label, { color: colors.text }]}>翻页方式</Text>
-      <View style={styles.themes}>
-        {([
-          { value: 'scroll', title: '滚动' },
-          { value: 'slide', title: '滑动' },
-        ] as const).map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={option.title} accessibilityState={{ checked: settings.pageTurn === option.value }}
-          onPress={() => change({ pageTurn: option.value })} style={[styles.mode, { backgroundColor: settings.pageTurn === option.value ? colors.highlight : colors.surface, borderColor: settings.pageTurn === option.value ? colors.accent : colors.border, borderWidth: settings.pageTurn === option.value ? 2 : 1 }]}>
-          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '500' }}>{option.title}</Text>
-        </Pressable>)}
-      </View>
+      <SegmentedControl options={[{ value: 'scroll', label: '滚动' }, { value: 'slide', label: '滑动' }]} value={settings.pageTurn} onChange={pageTurn => change({ pageTurn })} surface={colors.surface} highlight={colors.highlight} text={colors.text} accent={colors.accent} />
     </View>
     <View style={styles.row}>
       <Text style={[styles.label, { color: colors.text }]}>文字大小</Text>
@@ -42,12 +35,7 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
     </View>
     <View style={styles.row}>
       <Text style={[styles.label, { color: colors.text }]}>字体</Text>
-      <View style={styles.controls}>
-        {([{ value: 'serif', title: '衬线' }, { value: 'sans', title: '简洁' }] as const).map(font => <Pressable key={font.value} accessibilityRole="radio" accessibilityState={{ checked: settings.font === font.value }}
-          onPress={() => change({ font: font.value })} style={[styles.font, { backgroundColor: settings.font === font.value ? colors.highlight : colors.surface }]}>
-          <Text style={{ color: colors.text, fontSize: 15, fontFamily: font.value === 'serif' ? 'Georgia' : undefined }}>{font.title}</Text>
-        </Pressable>)}
-      </View>
+      <View style={{ width: 158 }}><SegmentedControl options={[{ value: 'serif', label: '衬线' }, { value: 'sans', label: '简洁' }]} value={settings.font} onChange={font => change({ font })} surface={colors.surface} highlight={colors.highlight} text={colors.text} accent={colors.accent} /></View>
     </View>
     <View style={styles.row}>
       <Text style={[styles.label, { color: colors.text }]}>双语对照</Text>
@@ -58,7 +46,7 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
 }
 const styles = StyleSheet.create({
   container: { gap: 22 }, row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  section: { gap: 13 }, mode: { flex: 1, alignItems: 'center', paddingVertical: 15, borderRadius: 16 }, font: { minHeight: 44, minWidth: 66, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }, reset: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  section: { gap: 13 }, reset: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   label: { fontSize: 16 }, controls: { flexDirection: 'row', alignItems: 'center', gap: 10 }, control: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   themes: { flexDirection: 'row', gap: 12 }, theme: { flex: 1, alignItems: 'center', paddingVertical: 20, borderRadius: 16 },
 });

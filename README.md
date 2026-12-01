@@ -4,6 +4,8 @@
 
 **导入、整书翻译、阅读、书库管理及双语导出已通过 iPhone 真机验收。**语言包首次准备需要联网；安装独立应用并准备好语言包后，可在飞行模式下完成翻译、阅读和导出。导出的 EPUB 已验证可在 Apple Books 中离线打开。
 
+**动效测试版**：当前分支使用独立应用 `bilingual-reader Motion`，可与已验收稳定版并存。恢复点、动效说明和真机检查见 [动效与恢复](docs/motion.md)。
+
 公开仓库：[Wendyadjn/bilingual-reader](https://github.com/Wendyadjn/bilingual-reader)。
 
 ## 现在可以做什么
@@ -12,7 +14,7 @@
 | --- | --- |
 | 导入 | 从 iOS“文件”选择 EPUB，本地解包、解析和保存；相同文件不重复导入 |
 | 翻译 | 默认 Apple 基础，英语 → 简体中文；支持全书翻译、暂停续译和逐段保存 |
-| 双语阅读 | 原文在上、中文在下，字号与行距一致；可切换仅原文、轻点高亮段落 |
+| 双语阅读 | 原文在上、中文在下，字号与行距一致；可切换仅原文、长按高亮段落，轻点显隐工具栏 |
 | 翻页与外观 | 连续跨章滚动、横向滑动分页；字号、行距、字体和三种纸张主题可调 |
 | 全局外观 | 跟随系统、浅色、深色；与阅读页纸张主题分别设置 |
 | 书签与续读 | 本地保存书签和段落位置，退出后继续阅读；左边缘右滑返回 |
@@ -71,12 +73,13 @@
 ```bash
 git clone https://github.com/Wendyadjn/bilingual-reader.git
 cd bilingual-reader
+git switch feat/reader-motion
 npm ci
 npm run typecheck
 npm test
 ```
 
-已有项目时，进入原项目目录即可，不必重复克隆。`typecheck` 无错误、`npm test` 显示通过，说明本地自动检查正常；当前共有 **51 项测试**。
+已有项目时，进入原项目目录即可，不必重复克隆。`typecheck` 无错误、`npm test` 显示通过，说明本地自动检查正常；当前共有 **52 项测试**。
 
 ### 安装到 iPhone
 

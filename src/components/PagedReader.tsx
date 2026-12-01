@@ -1,3 +1,5 @@
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import type { ReactNode } from 'react';
 import { FadeIn, LoadingOverlay } from './Motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -8,13 +10,15 @@ type Line = { text: string; height: number };
 export type PageInfo = { index: number; count: number; turn: (direction: number) => void };
 type Props = {
   blocks: ReaderBlock[]; settings: ReaderSettings; bookmarks: Bookmark[]; width: number; height: number;
-  targetKey: string; selectedKey: string | null; onSelect: (key: string) => void;
+  targetKey: string; selectedKey: string | null; onSelect: (key: string) => void; onToggleChrome: () => void;
   onVisible: (firstKey: string, lastKey: string) => void; onPageInfo: (info: PageInfo) => void;
   onError: (error: unknown) => void;
 };
 
-export function PagedReader({ blocks, settings, bookmarks, width, height, targetKey, selectedKey, onSelect, onVisible, onPageInfo, onError }: Props) {
+export function PagedReader({ blocks, settings, bookmarks, width, height, targetKey, selectedKey, onSelect, onToggleChrome, onVisible, onPageInfo, onError }: Props) {
   const colors = themes[settings.theme];
+  const scrollX = useSharedValue(0);
+  const scroll = useAnimatedScrollHandler(event => { scrollX.value = event.contentOffset.x; });
   const fontScale = useWindowDimensions().fontScale;
   const contentWidth = Math.max(1, width - 64);
   const contentHeight = Math.max(1, height - 40);
@@ -124,35 +128,35 @@ export function PagedReader({ blocks, settings, bookmarks, width, height, target
     commit(next, currentAnchor.current);
   }, [pages, width]);
 
-  function renderPage(page: ReaderPage) {
+  function renderPage(page: ReaderPage, index: number) {
     const groups: { key: string; units: PageUnit[] }[] = [];
     for (const unit of page.units) {
       if (groups.at(-1)?.key !== unit.blockKey) groups.push({ key: unit.blockKey, units: [] });
       groups[groups.length - 1].units.push(unit);
     }
-    return <View style={{ width, height, paddingHorizontal: 32, paddingVertical: 20, backgroundColor: colors.background }}>
+    return <PageDepth index={index} width={width} scrollX={scrollX}><View style={{ width, height, paddingHorizontal: 32, paddingVertical: 20, backgroundColor: colors.background }}>
       {groups.map(group => {
         const block = byKey.get(group.key)!;
         const selected = selectedKey === group.key;
         const bookmarked = bookmarks.some(mark => mark.chapterId === block.chapterId && mark.paragraphId === block.paragraph.id);
         return <Pressable key={group.key} accessibilityRole="button" accessibilityState={{ selected }}
           accessibilityLabel={`${bookmarked ? '已标记。' : ''}${group.units.filter(unit => unit.role !== 'space' && !(selected && unit.role === 'translation')).map(unit => unit.text).join('\n')}`}
-          accessibilityHint="轻点只看这段原文，再点恢复对照" onPress={() => onSelect(group.key)} style={{ backgroundColor: selected ? colors.highlight : 'transparent' }}>
+          accessibilityHint="轻点显示或隐藏阅读工具，长按切换此段原文对照" onPress={onToggleChrome} onLongPress={() => onSelect(group.key)} style={{ backgroundColor: selected ? colors.highlight : 'transparent' }}>
           {bookmarked ? <View style={{ position: 'absolute', left: -13, top: 4, width: 4, height: 16, borderRadius: 2, backgroundColor: colors.accent }} /> : null}
           {group.units.map(unit => unit.role === 'space' ? <View key={unit.id} style={{ height: unit.height }} />
             : selected && unit.role === 'translation' ? <View key={unit.id} style={{ height: unit.height }} />
               : <Text key={unit.id} numberOfLines={1} style={{ ...blockTextStyle(block, settings, unit.role), includeFontPadding: false, color: unit.role === 'original' ? colors.text : colors.secondary, height: unit.height, lineHeight: unit.height / fontScale }}>{unit.text}</Text>)}
         </Pressable>;
       })}
-    </View>;
+    </View></PageDepth>;
   }
   const ready = readyPages.length > 0 && pendingTarget.current === null;
   return <View style={{ flex: 1 }}>
-    {ready ? <FadeIn><FlatList ref={list} data={readyPages} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={page => page.key}
+    {ready ? <FadeIn><Animated.FlatList ref={list} data={readyPages} horizontal pagingEnabled decelerationRate="fast" onScroll={scroll} scrollEventThrottle={16} showsHorizontalScrollIndicator={false} keyExtractor={page => page.key}
         getItemLayout={(_, itemIndex) => ({ length: width, offset: width * itemIndex, index: itemIndex })}
         initialScrollIndex={indexRef.current}
         onMomentumScrollEnd={event => commit(Math.max(0, Math.min(readyPages.length - 1, Math.round(event.nativeEvent.contentOffset.x / width))))}
-        renderItem={({ item }) => renderPage(item)} /></FadeIn>
+        renderItem={({ item, index }) => renderPage(item, index)} /></FadeIn>
       : <View style={styles.loading}><LoadingOverlay active color={colors.accent} surface={colors.surface} label="正在排版" />{pages instanceof Error ? <Text style={{ color: colors.secondary, fontSize: 16, marginTop: 12 }}>{pages.message}</Text> : null}</View>}
     {/* Unbounded scroll content lets native text measurement include every line of long paragraphs. */}
     {batch.length ? <ScrollView pointerEvents="none" scrollEnabled={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -164,6 +168,12 @@ export function PagedReader({ blocks, settings, bookmarks, width, height, target
     </ScrollView> : null}
     {ready && batch.length ? <View pointerEvents="none" style={styles.preparing}><ActivityIndicator accessibilityLabel="正在排版" color={colors.accent} /></View> : null}
   </View>;
+}
+
+function PageDepth({ index, width, scrollX, children }: { index: number; width: number; scrollX: SharedValue<number>; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const motion = useAnimatedStyle(() => ({ transform: [{ translateX: reduced ? 0 : Math.max(-8, Math.min(8, (scrollX.value / width - index) * 8)) }] }));
+  return <View style={{ width, overflow: 'hidden' }}><Animated.View style={motion}>{children}</Animated.View></View>;
 }
 
 const styles = StyleSheet.create({ loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }, preparing: { position: 'absolute', bottom: 5, alignSelf: 'center' } });

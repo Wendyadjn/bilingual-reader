@@ -1,5 +1,6 @@
+import { TactilePressable as Pressable } from './Tactile';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { themes, type ReaderSettings } from '../reader/settings';
 import { appleTranslation, offlineEngine, prepareTranslationModel, type AppleStatus } from '../translation/engine';
 import { compareTranslations, comparisonText, type ComparisonEngine, type ComparisonResult } from '../translation/comparison';

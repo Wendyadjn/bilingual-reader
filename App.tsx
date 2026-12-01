@@ -1,9 +1,12 @@
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { BookTransition, type BookFlight, type CoverAnchor } from './src/components/BookTransition';
 import { exportBilingualBook } from './src/epub/export';
 import { removeEpub, shareOriginal } from './src/epub/manage';
 import { defaultLibrarySettings, type LibrarySettings } from './src/library/settings';
 import { loadLibrarySettings, saveLibrarySettings, renameBook, setBookFlag } from './src/storage/database';
-import { FadeIn, LoadingOverlay } from './src/components/Motion';
-import { useEffect, useRef, useState } from 'react';
+import { LoadingOverlay } from './src/components/Motion';
+import { useEffect, useRef, useState, type ElementRef } from 'react';
 import { Alert, Appearance, Pressable, SafeAreaView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { importEpub } from './src/epub/import';
@@ -15,6 +18,12 @@ import type { BookSummary, Chapter, ChapterSummary } from './src/types/book';
 import { useOfflineTranslation } from './src/translation/useOfflineTranslation';
 
 export default function App() {
+  const stage = useRef<ElementRef<typeof View>>(null);
+  const anchor = useRef<CoverAnchor | null>(null);
+  const [flight, setFlight] = useState<BookFlight | null>(null);
+  const flightProgress = useSharedValue(0);
+  const readerMotion = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, (flightProgress.value - 0.65) / 0.35)) }));
+  const [closing, setClosing] = useState(false);
   const translation = useOfflineTranslation();
   const [librarySettings, setLibrarySettings] = useState<LibrarySettings>(defaultLibrarySettings);
   const [books, setBooks] = useState<BookSummary[]>([]);
@@ -49,12 +58,29 @@ export default function App() {
     });
   }, []);
 
+  async function startFlight(selected: BookSummary, closing: boolean) {
+    const rect = await anchor.current?.();
+    if (!rect || !stage.current) { flightProgress.value = closing ? 0 : 1; return false; }
+    return new Promise<boolean>(resolve => stage.current!.measureInWindow((x, y, width, height) => {
+      const local = { ...rect, x: rect.x - x, y: rect.y - y };
+      if (local.y + rect.height < 0 || local.y > height) { flightProgress.value = closing ? 0 : 1; resolve(false); return; }
+      flightProgress.value = closing ? 1 : 0;
+      setFlight({ book: selected, rect: local, closing, width, height }); resolve(true);
+    }));
+  }
   function closeBook() {
+    if (flight || closing || !book) return;
     void run('正在打开书库…', async () => {
-      setBooks(await listBooks()); setBook(null); setChapter(null);
+      setBooks(await listBooks());
+      // Re-measure after the refreshed shelf commits; filters may remove the original slot.
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      setClosing(true);
+      if (!(await startFlight(book, true))) { setBook(null); setChapter(null); setClosing(false); }
     });
   }
-  function openBook(selected: BookSummary) {
+  function openBook(selected: BookSummary, coverAnchor: CoverAnchor) {
+    if (flight || closing) return;
+    anchor.current = coverAnchor;
     void run('正在打开图书…', async () => {
       const [contents, savedPosition, marks] = await Promise.all([listChapters(selected.id), loadReadingPosition(selected.id), listBookmarks(selected.id)]);
       const entry = contents.find(c => c.id === savedPosition?.chapterId) ?? contents[0];
@@ -62,6 +88,7 @@ export default function App() {
       const content = await loadChapter(selected.id, entry.id);
       setChapters(contents); setBookmarks(marks); setChapter(content); setBook(selected);
       setTarget(previous => ({ paragraphId: savedPosition?.chapterId === entry.id ? savedPosition.paragraphId : undefined, revision: previous.revision + 1 }));
+      await startFlight(selected, false);
     });
   }
   function exportBook(selected: BookSummary) {
@@ -75,13 +102,14 @@ export default function App() {
     void saveReaderSettings(next).catch(reportError);
   }
 
-  return <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
     <StatusBar style={(book ? settings.theme === 'dark' : appDark) ? 'light' : 'dark'} />
     {error ? <View accessibilityRole="alert" style={[styles.error, { backgroundColor: colors.surface }]}>
       <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
       <Pressable accessibilityRole="button" onPress={closeBook} disabled={!!status} style={styles.retry}><Text style={[styles.errorText, { color: colors.text }]}>重新打开书库</Text></Pressable>
     </View> : null}
-    <FadeIn key={book?.id ?? 'library'}>{book && chapter ? <ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
+    <View ref={stage} collapsable={false} style={{ flex: 1 }}>
+    {book && chapter ? <Animated.View pointerEvents={closing || flight ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { zIndex: 1, backgroundColor: colors.background }, readerMotion]}><ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
       settings={settings} bookmarks={bookmarks} translation={translation} busy={!!status} onExport={() => void exportBook(book)} onBack={closeBook} onSettings={changeSettings} onError={reportError}
       onPosition={position => saveReadingPosition(book.id, position)}
       onBookmark={async (chapterId, paragraph) => {
@@ -92,8 +120,8 @@ export default function App() {
       onSelect={(chapterId, paragraphId) => void run('正在打开章节…', async () => {
         const content = await loadChapter(book.id, chapterId);
         setChapter(content); setTarget(previous => ({ paragraphId, revision: previous.revision + 1 }));
-      })} />
-      : <LibraryScreen librarySettings={librarySettings} onLibrarySettings={next => { setLibrarySettings(next); void saveLibrarySettings(next).catch(reportError); }}
+      })} /></Animated.View> : null}
+      <View pointerEvents={book ? 'none' : 'auto'} accessibilityElementsHidden={!!book} importantForAccessibility={book ? 'no-hide-descendants' : 'auto'} style={{ flex: 1 }}><LibraryScreen librarySettings={librarySettings} onLibrarySettings={next => { setLibrarySettings(next); void saveLibrarySettings(next).catch(reportError); }}
         onExport={exportBook}
         onRename={(selected, title) => run('正在保存书名…', async () => { await renameBook(selected.id, title); setBooks(await listBooks()); })}
         onFlag={(selected, flag, enabled) => run('正在保存阅读状态…', async () => { await setBookFlag(selected.id, flag, enabled); setBooks(await listBooks()); })}
@@ -107,15 +135,20 @@ export default function App() {
             setBooks(next);
           }
         })}
-        settings={settings} colors={appDark ? themes.dark : themes.white} onSettings={changeSettings} books={books} busy={!!status} onOpen={openBook}
+        settings={settings} colors={appDark ? themes.dark : themes.white} onSettings={changeSettings} books={books} busy={!!status || !!flight || closing} onOpen={openBook}
         onImport={() => void run('请选择 EPUB 文件…', async () => {
           const result = await importEpub(setStatus);
           if (!result) return;
           setBooks(await listBooks());
           if (result.duplicate) Alert.alert('已在书库中', '这本书已经导入，无需重复添加。');
-        })} />}</FadeIn>
+        })} /></View>
+      {flight ? <BookTransition progress={flightProgress} flight={flight} onComplete={() => {
+        if (flight.closing) { setBook(null); setChapter(null); setClosing(false); }
+        setFlight(null);
+      }} /> : null}
+    </View>
     <LoadingOverlay active={!!status} color={colors.accent} surface={colors.surface} label={status} />
-  </SafeAreaView>;
+  </SafeAreaView></GestureHandlerRootView>;
 }
 const styles = StyleSheet.create({
   container: { flex: 1 }, error: { padding: 16, backgroundColor: '#fce9e5', gap: 6 },

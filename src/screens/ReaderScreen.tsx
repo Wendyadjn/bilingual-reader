@@ -1,7 +1,10 @@
+import * as Haptics from 'expo-haptics';
+import { MotionSheet } from '../components/MotionSheet';
+import { BookmarkFill, ReadingChrome, SheetBackground, TactilePressable as Pressable } from '../components/Tactile';
 import { TranslationComparison } from '../components/TranslationComparison';
 import { SwipeBack } from '../components/Motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View, type FlatListProps } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, FlatList, ScrollView, StyleSheet, Text, View, type FlatListProps } from 'react-native';
 import { BilingualParagraph } from '../components/BilingualParagraph';
 import { PagedReader, type PageInfo } from '../components/PagedReader';
 import { ReaderSettings } from '../components/ReaderSettings';
@@ -35,8 +38,10 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   useEffect(() => {
     if (sheet === 'translation') void translation.refreshModel().catch(onError);
   }, [sheet]);
+  const [chromeShown, setChromeShown] = useState(true);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [loadingCount, setLoadingCount] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(109);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [pageInfo, setPageInfo] = useState({ index: 0, count: 0 });
   const pageTurn = useRef<(direction: number) => void>(() => {});
@@ -148,19 +153,19 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   async function bookmark() {
     if (bookmarkBusy) return;
     setBookmarkBusy(true);
-    try { await onBookmark(selected.chapterId, selected.paragraph); }
+    try { await onBookmark(selected.chapterId, selected.paragraph); void Haptics.selectionAsync().catch(() => {}); }
     catch (error) { onError(error); }
     finally { setBookmarkBusy(false); }
   }
   function select(key: string) { setSelectedKey(previous => previous === key ? null : key); }
 
   return <SwipeBack disabled={busy || sheet !== null} onBack={() => void navigate()}><View style={[styles.container, { backgroundColor: colors.background }]}>
-    <View style={styles.topbar}>
+    <SheetBackground active={sheet !== null}><ReadingChrome shown={chromeShown} edge="top"><View style={[styles.topbar, { backgroundColor: colors.background }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="返回书库" disabled={busy} onPress={() => void navigate()} style={[styles.roundButton, { backgroundColor: colors.surface }]}><Text style={{ color: colors.text, fontSize: 28, marginTop: -3 }}>‹</Text></Pressable>
       <Text numberOfLines={1} style={[styles.bookTitle, { color: colors.secondary }]}>{book.title}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={marked ? '移除此段书签' : '为当前段落添加书签'} accessibilityState={{ selected: marked }} disabled={busy || bookmarkBusy} onPress={() => void bookmark()} style={[styles.bookmarkButton, { backgroundColor: marked ? colors.highlight : colors.surface }]}><Text style={{ fontSize: 12, color: marked ? colors.accent : colors.text }}>{marked ? '已标记' : '＋书签'}</Text></Pressable>
-    </View>
-    <View style={styles.readArea} onLayout={event => {
+      <Pressable accessibilityRole="button" accessibilityLabel={marked ? '移除此段书签' : '为当前段落添加书签'} accessibilityState={{ selected: marked }} disabled={busy || bookmarkBusy} onPress={() => void bookmark()} style={[styles.bookmarkButton, { backgroundColor: colors.surface }]}><BookmarkFill active={marked} color={colors.highlight} /><Text style={{ fontSize: 12, color: marked ? colors.accent : colors.text }}>{marked ? '已标记' : '＋书签'}</Text></Pressable>
+    </View></ReadingChrome>
+    <View style={[styles.readArea, { marginBottom: footerHeight }]} onLayout={event => {
       const { width, height } = event.nativeEvent.layout;
       setViewport(previous => previous.width === width && previous.height === height ? previous : { width, height });
       if (settings.pageTurn === 'scroll') restore();
@@ -177,17 +182,17 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
           clearTimeout(restoreTimer.current); restoreTimer.current = setTimeout(restore, 150);
         }}
         ListFooterComponent={loadingCount ? <View style={styles.loading}><ActivityIndicator accessibilityLabel="正在加载" color={colors.accent} /></View> : undefined}
-        renderItem={({ item }) => item.chapterStart ? <Pressable accessibilityRole="button" onPress={() => select(item.key)} style={[styles.chapterHeader, selectedKey === item.key && { backgroundColor: colors.highlight }]}>
+        renderItem={({ item }) => item.chapterStart ? <Pressable accessibilityRole="button" onPress={() => setChromeShown(shown => !shown)} onLongPress={() => select(item.key)} style={[styles.chapterHeader, selectedKey === item.key && { backgroundColor: colors.highlight }]}>
           <Text style={[styles.chapterNumber, { color: colors.secondary }]}>第 {item.chapterIndex + 1} 章</Text>
           <Text accessibilityRole="header" style={[styles.chapterTitle, { color: colors.text, fontFamily: settings.font === 'serif' ? 'Georgia' : undefined, fontSize: settings.fontSize + 12, lineHeight: (settings.fontSize + 12) * 1.35 }]}>{item.chapterTitle}</Text>
           {settings.bilingual && selectedKey !== item.key && item.paragraph.translation ? <Text style={[styles.chapterTranslation, { color: colors.secondary, fontSize: settings.fontSize + 12, lineHeight: (settings.fontSize + 12) * 1.35 }]}>{item.paragraph.translation}</Text> : null}
         </Pressable> : <BilingualParagraph paragraph={item.paragraph} translation={item.paragraph.translation} settings={settings} selected={selectedKey === item.key}
-          bookmarked={bookmarks.some(mark => mark.chapterId === item.chapterId && mark.paragraphId === item.paragraph.id)} onPress={() => select(item.key)} />} />
+          bookmarked={bookmarks.some(mark => mark.chapterId === item.chapterId && mark.paragraphId === item.paragraph.id)} onPress={() => setChromeShown(shown => !shown)} onLongPress={() => select(item.key)} />} />
         : viewport.width > 0 && viewport.height > 40 ? <PagedReader blocks={blocks} settings={settings} bookmarks={bookmarks} width={viewport.width} height={viewport.height}
-          targetKey={currentKey.current} selectedKey={selectedKey} onSelect={select} onVisible={visible} onError={onError}
+          targetKey={currentKey.current} selectedKey={selectedKey} onSelect={select} onToggleChrome={() => setChromeShown(shown => !shown)} onVisible={visible} onError={onError}
           onPageInfo={(info: PageInfo) => { pageTurn.current = info.turn; setPageInfo(previous => previous.index === info.index && previous.count === info.count ? previous : { index: info.index, count: info.count }); }} /> : null}
     </View>
-    <View style={[styles.footer, { borderColor: colors.border }]}>
+    <ReadingChrome shown={chromeShown} edge="bottom"><View onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footer, { borderColor: colors.border, backgroundColor: colors.background }]}>
       <View style={styles.progressRow}>
         <Text accessibilityRole={settings.pageTurn === 'scroll' ? 'text' : 'adjustable'}
           accessibilityActions={settings.pageTurn === 'scroll' ? [] : [{ name: 'increment', label: '下一页' }, { name: 'decrement', label: '上一页' }]}
@@ -211,16 +216,12 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="导出双语 EPUB" disabled={busy} onPress={onExport} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>导出</Text></Pressable>
       </View>
-    </View>
-    <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
-      <SwipeBack onBack={() => setSheet(null)}><View style={styles.modal}>
-        <Pressable accessibilityRole="button" accessibilityLabel="关闭阅读菜单" style={styles.backdrop} onPress={() => setSheet(null)} />
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: colors.background }]}>
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          <View style={styles.sheetHeader}>
+    </View></ReadingChrome>
+    </SheetBackground>
+    <MotionSheet visible={sheet !== null} onClose={() => setSheet(null)} handleColor={colors.border} style={[styles.sheet, { backgroundColor: colors.background }]} header={<View style={styles.sheetHeader}>
             <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 21, fontWeight: '600' }}>{sheet === 'settings' ? '主题与设置' : sheet === 'contents' ? '目录' : sheet === 'comparison' ? '样段对比' : sheet === 'translation' ? '离线翻译' : '我的书签'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="关闭阅读菜单" onPress={() => setSheet(null)} style={[styles.roundButton, { backgroundColor: colors.surface }]}><Text style={{ color: colors.secondary, fontSize: 22 }}>×</Text></Pressable>
-          </View>
+          </View>}>
           {sheet === 'settings' ? <ScrollView contentContainerStyle={styles.sheetContent}><ReaderSettings settings={settings} onChange={onSettings} /></ScrollView>
             : sheet === 'comparison' ? <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}><TranslationComparison source={selected.paragraph.kind === 'heading' ? blocks.slice(blocks.indexOf(selected) + 1).find(item => item.paragraph.kind !== 'heading')?.paragraph.text ?? selected.paragraph.text : selected.paragraph.text} settings={settings} translationBusy={translation.preparing || translation.job?.status === 'running' || translation.job?.status === 'pausing'} /></ScrollView>
             : sheet === 'translation' ? <ScrollView contentContainerStyle={styles.sheetContent}><TranslationPanel onStart={() => { setSelectedKey(null); onSettings({ ...settings, bilingual: true }); }} onCompare={() => setSheet('comparison')} book={book} chapters={chapters} settings={settings} translation={translation} /></ScrollView>
@@ -233,16 +234,14 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
                 renderItem={({ item }) => <Pressable accessibilityRole="button" disabled={busy} onPress={() => void navigate(item.chapterId, item.paragraphId)} style={[styles.sheetRow, { borderColor: colors.border }]}>
                   <Text numberOfLines={1} style={{ color: colors.accent, fontSize: 13, marginBottom: 8 }}>{item.chapterTitle}</Text><Text numberOfLines={3} style={{ color: colors.text, fontSize: 16, lineHeight: 25 }}>{item.excerpt}</Text>
                 </Pressable>} />}
-        </View>
-      </View>
-    </SwipeBack></Modal>
+    </MotionSheet>
   </View></SwipeBack>;
 }
 const styles = StyleSheet.create({
-  container: { flex: 1 }, readArea: { flex: 1 }, loading: { padding: 20, alignItems: 'center', gap: 8 }, topbar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingTop: 10, paddingBottom: 5, gap: 14 },
+  container: { flex: 1 }, readArea: { flex: 1, marginTop: 59 }, loading: { padding: 20, alignItems: 'center', gap: 8 }, topbar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingTop: 10, paddingBottom: 5, gap: 14 },
   roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, bookTitle: { flex: 1, textAlign: 'center', fontSize: 12 }, bookmarkButton: { minWidth: 64, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9 },
   readingPage: { paddingHorizontal: 22, paddingBottom: 32 }, chapterHeader: { paddingHorizontal: 10, paddingTop: 36, paddingBottom: 27 }, chapterNumber: { fontSize: 12, letterSpacing: 2, marginBottom: 18 }, chapterTitle: { fontFamily: 'Georgia', fontWeight: '600', letterSpacing: -0.6 }, chapterTranslation: { fontSize: 20, marginTop: 12 },
   footer: { paddingHorizontal: 22, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth }, progressRow: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, progressText: { fontSize: 11, letterSpacing: 0.3 },
   toolbar: { flexDirection: 'row', alignItems: 'center', borderRadius: 28, paddingHorizontal: 9, minHeight: 52 }, tool: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center' }, toolText: { fontSize: 14, fontWeight: '500' }, divider: { width: StyleSheet.hairlineWidth, height: 17 },
-  modal: { flex: 1, justifyContent: 'flex-end' }, backdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#00000055' }, sheet: { height: '75%', paddingTop: 9, paddingBottom: 36, borderTopLeftRadius: 28, borderTopRightRadius: 28 }, handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 12 }, sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 15 }, sheetContent: { paddingHorizontal: 24, paddingBottom: 24 }, sheetRow: { paddingVertical: 17, borderBottomWidth: StyleSheet.hairlineWidth },
+  sheet: { height: '75%', paddingBottom: 36, borderTopLeftRadius: 28, borderTopRightRadius: 28 }, sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 15 }, sheetContent: { paddingHorizontal: 24, paddingBottom: 24 }, sheetRow: { paddingVertical: 17, borderBottomWidth: StyleSheet.hairlineWidth },
 });

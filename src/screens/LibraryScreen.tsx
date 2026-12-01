@@ -1,19 +1,22 @@
-import { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { MotionSheet } from '../components/MotionSheet';
+import { SegmentedControl, SheetBackground, TactilePressable as Pressable } from '../components/Tactile';
+import type { CoverAnchor } from '../components/BookTransition';
+import { useRef, useState, type ElementRef } from 'react';
+import { FlatList, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { themes, type ReaderSettings } from '../reader/settings';
 import { libraryBooks, type LibrarySettings } from '../library/settings';
 import { BookCover } from '../components/BookCover';
-import { SwipeBack } from '../components/Motion';
 import type { BookSummary } from '../types/book';
 
 type Props = {
   settings: ReaderSettings; colors: typeof themes.white; onSettings: (settings: ReaderSettings) => void;
   librarySettings: LibrarySettings; onLibrarySettings: (settings: LibrarySettings) => void;
-  books: BookSummary[]; busy: boolean; onImport: () => void; onOpen: (book: BookSummary) => void;
+  books: BookSummary[]; busy: boolean; onImport: () => void; onOpen: (book: BookSummary, anchor: CoverAnchor) => void;
   onRename: (book: BookSummary, title: string) => Promise<void>; onFlag: (book: BookSummary, flag: 'finished' | 'readingList', enabled: boolean) => Promise<void>;
   onExport: (book: BookSummary) => Promise<void>; onRemove: (book: BookSummary) => Promise<void>; onShare: (book: BookSummary) => Promise<void>;
 };
 export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors, onSettings, librarySettings, onLibrarySettings, onRename, onFlag, onRemove, onShare, onExport }: Props) {
+  const anchors = useRef(new Map<string, CoverAnchor>());
   const styles = makeStyles(colors);
   const width = (useWindowDimensions().width - 66) / 2;
   const [menu, setMenu] = useState<'book' | 'display' | 'rename' | 'remove' | null>(null);
@@ -30,7 +33,7 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
     return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected }} disabled={busy} onPress={onPress} style={[styles.menuRow, { borderColor: colors.border, backgroundColor: selected ? colors.highlight : 'transparent' }]}><Text style={{ color: destructive ? (colors.background === themes.dark.background ? '#ff8b82' : '#d43b36') : colors.text, fontSize: 18 }}>{label}</Text></Pressable>;
   }
   return <View style={{ flex: 1 }}>
-    <FlatList key={librarySettings.view} data={visible} numColumns={grid ? 2 : 1} keyExtractor={book => book.id} contentContainerStyle={styles.list} columnWrapperStyle={grid ? styles.columns : undefined}
+    <SheetBackground active={menu !== null}><FlatList key={librarySettings.view} data={visible} numColumns={grid ? 2 : 1} keyExtractor={book => book.id} contentContainerStyle={styles.list} columnWrapperStyle={grid ? styles.columns : undefined}
       ListHeaderComponent={<View>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.heading}>书库</Text>
@@ -38,14 +41,12 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
         </View>
         <View style={{ marginBottom: 26, gap: 12 }}>
           <Text style={styles.sectionTitle}>外观</Text>
-          <View style={styles.segment}>
-            {([{ value: 'system', label: '跟随系统' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }] as const).map(item => <Pressable key={item.value} accessibilityRole="radio" accessibilityState={{ checked: settings.appearance === item.value }} onPress={() => onSettings({ ...settings, appearance: item.value })} style={[styles.segmentItem, { backgroundColor: settings.appearance === item.value ? colors.highlight : 'transparent' }]}><Text style={{ color: settings.appearance === item.value ? colors.accent : colors.text, fontSize: 15 }}>{item.label}</Text></Pressable>)}
-          </View>
+          <SegmentedControl options={[{ value: 'system', label: '跟随系统' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }]} value={settings.appearance} onChange={appearance => onSettings({ ...settings, appearance })} surface={colors.surface} highlight={colors.highlight} text={colors.text} accent={colors.accent} />
         </View>
         {recent ? <View style={styles.continueSection}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>继续阅读</Text>
-          <Pressable accessibilityRole="button" disabled={busy} onLongPress={() => openMenu(recent)} onPress={() => onOpen(recent)} style={styles.continueCard}>
-            <BookCover book={recent} small />
+          <Pressable accessibilityRole="button" disabled={busy} onLongPress={() => openMenu(recent)} onPress={() => onOpen(recent, anchors.current.get('recent:' + recent.id)!)} style={styles.continueCard}>
+            <ShelfCover book={recent} small onAnchor={anchor => { anchors.current.set('recent:' + recent.id, anchor); }} />
             <View style={styles.continueText}>
               <Text numberOfLines={2} style={styles.continueTitle}>{recent.title}</Text><Text numberOfLines={1} style={styles.author}>{recent.author}</Text>
               <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.floor(recent.progress ?? 0)}%` }]} /></View>
@@ -53,24 +54,19 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
             </View>
           </Pressable>
         </View> : null}
-        <View style={styles.segment}>
-          {([{ value: 'all', label: '全部' }, { value: 'readingList', label: '欲读' }, { value: 'finished', label: '已读完' }] as const).map(item => <Pressable key={item.value} accessibilityRole="radio" accessibilityState={{ checked: librarySettings.filter === item.value }} onPress={() => onLibrarySettings({ ...librarySettings, filter: item.value })} style={[styles.segmentItem, { backgroundColor: librarySettings.filter === item.value ? colors.highlight : 'transparent' }]}><Text style={{ color: colors.text, fontSize: 15 }}>{item.label}</Text></Pressable>)}
-        </View>
+        <SegmentedControl options={[{ value: 'all', label: '全部' }, { value: 'readingList', label: '欲读' }, { value: 'finished', label: '已读完' }]} value={librarySettings.filter} onChange={filter => onLibrarySettings({ ...librarySettings, filter })} surface={colors.surface} highlight={colors.highlight} text={colors.text} accent={colors.accent} />
         <View style={styles.sectionHeader}><View><Text style={styles.sectionTitle}>{librarySettings.filter === 'readingList' ? '欲读清单' : librarySettings.filter === 'finished' ? '已读完' : '所有图书'}</Text><Text style={styles.count}>{visible.length} 本</Text></View><Pressable accessibilityRole="button" onPress={() => setMenu('display')} style={styles.more}><Text style={{ color: colors.accent, fontSize: 16 }}>排序与显示</Text></Pressable></View>
       </View>}
       ListEmptyComponent={busy ? undefined : <View style={styles.empty}><Text style={styles.emptyTitle}>{books.length ? '暂无匹配图书' : '暂无图书'}</Text>{!books.length ? <Pressable accessibilityRole="button" disabled={busy} onPress={onImport} style={styles.importButton}><Text style={styles.importText}>导入 EPUB</Text></Pressable> : null}</View>}
       renderItem={({ item }) => <View style={[styles.book, !grid && styles.listBook, grid && { width }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}，${item.author}`} disabled={busy} onLongPress={() => openMenu(item)} onPress={() => onOpen(item)} style={!grid && { flexDirection: 'row', gap: 18, flex: 1 }}>
-          <BookCover book={item} small={!grid} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}，${item.author}`} disabled={busy} onLongPress={() => openMenu(item)} onPress={() => onOpen(item, anchors.current.get(item.id)!)} style={!grid && { flexDirection: 'row', gap: 18, flex: 1 }}>
+          <ShelfCover book={item} small={!grid} onAnchor={anchor => { anchors.current.set(item.id, anchor); }} />
           <View style={!grid && { flex: 1, justifyContent: 'center' }}><Text numberOfLines={2} style={styles.title}>{item.title}</Text><Text numberOfLines={1} style={styles.author}>{item.author}</Text>{!grid ? <Text style={styles.bookMeta}>{metadata(item)}</Text> : null}</View>
         </Pressable>
         <View style={[styles.bookActions, !grid && { alignSelf: 'center' }]}>{grid ? <Text style={[styles.bookMeta, { flex: 1 }]}>{metadata(item)}</Text> : null}<Pressable accessibilityRole="button" accessibilityLabel={`${item.title}，更多操作`} disabled={busy} onPress={() => openMenu(item)} style={styles.more}><Text style={{ fontSize: 24, color: colors.secondary }}>…</Text></Pressable></View>
       </View>} />
-    <Modal visible={menu !== null} transparent animationType="fade" onRequestClose={close}>
-      <SwipeBack disabled={busy} onBack={() => { if (menu === 'rename' || menu === 'remove') setMenu('book'); else close(); }}><KeyboardAvoidingView behavior="padding" style={styles.modal}>
-        <Pressable accessibilityRole="button" accessibilityLabel="关闭书库菜单" onPress={close} style={styles.backdrop} />
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <View style={styles.sheetHeader}><Text numberOfLines={2} style={[styles.sectionTitle, { flex: 1 }]}>{menu === 'display' ? '排序与显示' : menu === 'rename' ? '重新命名' : menu === 'remove' ? '移除此书？' : selected?.title}</Text><Pressable accessibilityRole="button" accessibilityLabel="关闭书库菜单" disabled={busy} onPress={close} style={styles.more}><Text style={{ fontSize: 24, color: colors.secondary }}>×</Text></Pressable></View>
+    </SheetBackground>
+    <MotionSheet visible={menu !== null} onClose={close} onBack={() => { if (menu === 'rename' || menu === 'remove') setMenu('book'); else close(); }} disabled={busy} style={styles.sheet} handleColor={colors.border} header={<View style={styles.sheetHeader}><Text numberOfLines={2} style={[styles.sectionTitle, { flex: 1 }]}>{menu === 'display' ? '排序与显示' : menu === 'rename' ? '重新命名' : menu === 'remove' ? '移除此书？' : selected?.title}</Text><Pressable accessibilityRole="button" accessibilityLabel="关闭书库菜单" disabled={busy} onPress={close} style={styles.more}><Text style={{ fontSize: 24, color: colors.secondary }}>×</Text></Pressable></View>}>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 24 }}>
             {menu === 'display' ? <>
               <Text style={styles.groupTitle}>显示方式</Text>
@@ -96,10 +92,16 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
               {row('移除', () => setMenu('remove'), false, true)}
             </> : null}
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView></SwipeBack>
-    </Modal>
+    </MotionSheet>
   </View>;
+}
+function ShelfCover({ book, small, onAnchor }: { book: BookSummary; small: boolean; onAnchor: (anchor: CoverAnchor) => void }) {
+  const view = useRef<ElementRef<typeof View>>(null);
+  onAnchor(() => new Promise(resolve => {
+    if (!view.current) { resolve(null); return; }
+    view.current.measureInWindow((x, y, width, height) => resolve(width > 0 && height > 0 ? { x, y, width, height, small } : null));
+  }));
+  return <View ref={view} collapsable={false} style={small ? { width: 78 } : undefined}><BookCover book={book} small={small} /></View>;
 }
 const makeStyles = (colors: typeof themes.white) => StyleSheet.create({
   list: { paddingHorizontal: 22, paddingBottom: 32, backgroundColor: colors.background }, columns: { gap: 22 },
@@ -111,8 +113,7 @@ const makeStyles = (colors: typeof themes.white) => StyleSheet.create({
   book: { marginBottom: 22 }, listBook: { flexDirection: 'row', gap: 12, paddingBottom: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, title: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.text, marginTop: 13 }, author: { fontSize: 14, color: colors.secondary, lineHeight: 20, marginTop: 2 }, bookMeta: { fontSize: 13, color: colors.secondary, marginTop: 7 },
   bookActions: { flexDirection: 'row', alignItems: 'center' }, more: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', paddingTop: 48, gap: 13 }, emptyTitle: { fontSize: 22, fontWeight: '600', color: colors.text }, importButton: { marginTop: 10, backgroundColor: colors.accent, paddingHorizontal: 27, paddingVertical: 14, borderRadius: 24 }, importText: { color: colors.background, fontSize: 16, fontWeight: '600' },
-  segment: { flexDirection: 'row', backgroundColor: colors.surface, padding: 4, borderRadius: 14 }, segmentItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  modal: { flex: 1, justifyContent: 'flex-end' }, backdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#00000055' }, sheet: { maxHeight: '82%', backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 28 },
+  sheet: { maxHeight: '82%', backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingBottom: 28 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 }, menuRow: { minHeight: 58, justifyContent: 'center', paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 8 }, groupTitle: { color: colors.secondary, fontSize: 16, marginTop: 18, marginBottom: 8 }, quickActions: { flexDirection: 'row', gap: 12, marginBottom: 18 }, quickAction: { flex: 1, minHeight: 66, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: colors.surface },
   nameInput: { borderRadius: 12, padding: 16, color: colors.text, backgroundColor: colors.surface, fontSize: 18, marginBottom: 16 },
 });
