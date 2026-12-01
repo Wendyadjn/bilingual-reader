@@ -25,8 +25,8 @@ export function readingBlocks(loaded: Chapter[], chapters: ChapterSummary[]): Re
 
 export function blockTextStyle(block: ReaderBlock, settings: ReaderSettings, role: 'original' | 'translation' | 'label') {
   if (role === 'label') return { fontSize: 12, lineHeight: 18, fontWeight: '400' as const };
-  if (role === 'translation') return { fontSize: settings.fontSize * 0.85, lineHeight: settings.fontSize * settings.lineHeight * 0.9, fontWeight: '400' as const };
   const size = settings.fontSize + (block.chapterStart ? 12 : block.paragraph.kind === 'heading' ? 3 : 0);
+  if (role === 'translation') return { fontSize: size, lineHeight: block.chapterStart ? size * 1.35 : settings.fontSize * settings.lineHeight, fontWeight: '400' as const };
   return {
     fontSize: size, lineHeight: block.chapterStart ? size * 1.35 : settings.fontSize * settings.lineHeight,
     fontWeight: block.paragraph.kind === 'heading' ? '600' as const : '400' as const,

@@ -34,7 +34,7 @@ test('book persistence, chapter order, rollback and reopen', async () => {
   assert.equal((await storage.loadReaderSettings()).theme, 'sepia');
   assert.equal(await storage.loadReadingPosition('sample'), null);
   const position = { chapterId: 'chapter-1', paragraphId: 'chapter-1-p1', progress: 75 };
-  const settings = { theme: 'dark', fontSize: 26, lineHeight: 2, bilingual: false, font: 'sans', pageTurn: 'slide' };
+  const settings = { appearance: 'dark', theme: 'dark', fontSize: 26, lineHeight: 2, bilingual: false, font: 'sans', pageTurn: 'slide' };
   await Promise.all([
     storage.saveReaderSettings({ ...settings, fontSize: 22 }),
     storage.saveReaderSettings(settings),

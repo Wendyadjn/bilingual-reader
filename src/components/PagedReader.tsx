@@ -1,3 +1,4 @@
+import { FadeIn, LoadingOverlay } from './Motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { blockTextStyle, paginate, type MeasuredBlock, type PageUnit, type ReaderBlock, type ReaderPage } from '../reader/content';
@@ -147,12 +148,12 @@ export function PagedReader({ blocks, settings, bookmarks, width, height, target
   }
   const ready = readyPages.length > 0 && pendingTarget.current === null;
   return <View style={{ flex: 1 }}>
-    {ready ? <FlatList ref={list} data={readyPages} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={page => page.key}
+    {ready ? <FadeIn><FlatList ref={list} data={readyPages} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={page => page.key}
         getItemLayout={(_, itemIndex) => ({ length: width, offset: width * itemIndex, index: itemIndex })}
         initialScrollIndex={indexRef.current}
         onMomentumScrollEnd={event => commit(Math.max(0, Math.min(readyPages.length - 1, Math.round(event.nativeEvent.contentOffset.x / width))))}
-        renderItem={({ item }) => renderPage(item)} />
-      : <View style={styles.loading}><ActivityIndicator accessibilityLabel="正在排版" color={colors.accent} />{pages instanceof Error ? <Text style={{ color: colors.secondary, fontSize: 16, marginTop: 12 }}>{pages.message}</Text> : null}</View>}
+        renderItem={({ item }) => renderPage(item)} /></FadeIn>
+      : <View style={styles.loading}><LoadingOverlay active color={colors.accent} surface={colors.surface} label="正在排版" />{pages instanceof Error ? <Text style={{ color: colors.secondary, fontSize: 16, marginTop: 12 }}>{pages.message}</Text> : null}</View>}
     {/* Unbounded scroll content lets native text measurement include every line of long paragraphs. */}
     {batch.length ? <ScrollView pointerEvents="none" scrollEnabled={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ position: 'absolute', top: 0, left: 32, width: contentWidth, height: 1, opacity: 0 }} contentContainerStyle={{ width: contentWidth }}>

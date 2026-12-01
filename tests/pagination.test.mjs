@@ -64,5 +64,17 @@ test('measurement typography uses selected font, size and heading scale', () => 
   const block = readingBlocks([chapter('one', 'One')], chapters)[0];
   assert.equal(blockTextStyle(block, defaultSettings, 'original').fontSize, 32);
   assert.equal(blockTextStyle(block, { ...defaultSettings, font: 'sans' }, 'original').fontFamily, undefined);
-  assert.equal(blockTextStyle(block, defaultSettings, 'translation').fontSize, 17);
+  assert.equal(blockTextStyle(block, defaultSettings, 'translation').fontSize, 32);
+});
+
+
+test('translated body uses equal font size and line height in pagination', () => {
+  const block = readingBlocks([chapter('one', 'One')], chapters)[1];
+  for (const fontSize of [16, 20, 32]) {
+    const settings = { ...defaultSettings, fontSize };
+    const source = blockTextStyle(block, settings, 'original');
+    const translated = blockTextStyle(block, settings, 'translation');
+    assert.equal(translated.fontSize, source.fontSize);
+    assert.equal(translated.lineHeight, source.lineHeight);
+  }
 });

@@ -53,7 +53,7 @@ export function ReaderSettings({ settings, onChange }: { settings: Settings; onC
       <Text style={[styles.label, { color: colors.text }]}>双语对照</Text>
       <Switch accessibilityLabel="双语对照" value={settings.bilingual} onValueChange={value => change({ bilingual: value })} trackColor={{ true: '#be632b', false: colors.border }} />
     </View>
-    <Pressable accessibilityRole="button" onPress={() => onChange({ ...defaultSettings })} style={styles.reset}><Text style={{ color: colors.accent, fontSize: 15 }}>恢复默认阅读设置</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => onChange({ ...defaultSettings, appearance: settings.appearance })} style={styles.reset}><Text style={{ color: colors.accent, fontSize: 15 }}>恢复默认阅读设置</Text></Pressable>
   </View>;
 }
 const styles = StyleSheet.create({

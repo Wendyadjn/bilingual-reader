@@ -1,3 +1,4 @@
+import { SwipeBack } from '../components/Motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View, type FlatListProps } from 'react-native';
 import { BilingualParagraph } from '../components/BilingualParagraph';
@@ -149,7 +150,7 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   }
   function select(key: string) { setSelectedKey(previous => previous === key ? null : key); }
 
-  return <View style={[styles.container, { backgroundColor: colors.background }]}>
+  return <SwipeBack disabled={busy || sheet !== null} onBack={() => void navigate()}><View style={[styles.container, { backgroundColor: colors.background }]}>
     <View style={styles.topbar}>
       <Pressable accessibilityRole="button" accessibilityLabel="返回书库" disabled={busy} onPress={() => void navigate()} style={[styles.roundButton, { backgroundColor: colors.surface }]}><Text style={{ color: colors.text, fontSize: 28, marginTop: -3 }}>‹</Text></Pressable>
       <Text numberOfLines={1} style={[styles.bookTitle, { color: colors.secondary }]}>{book.title}</Text>
@@ -175,7 +176,7 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         renderItem={({ item }) => item.chapterStart ? <Pressable accessibilityRole="button" onPress={() => select(item.key)} style={[styles.chapterHeader, selectedKey === item.key && { backgroundColor: colors.highlight }]}>
           <Text style={[styles.chapterNumber, { color: colors.secondary }]}>第 {item.chapterIndex + 1} 章</Text>
           <Text accessibilityRole="header" style={[styles.chapterTitle, { color: colors.text, fontFamily: settings.font === 'serif' ? 'Georgia' : undefined, fontSize: settings.fontSize + 12, lineHeight: (settings.fontSize + 12) * 1.35 }]}>{item.chapterTitle}</Text>
-          {settings.bilingual && selectedKey !== item.key && item.paragraph.translation ? <Text style={[styles.chapterTranslation, { color: colors.secondary }]}>{item.paragraph.translation}</Text> : null}
+          {settings.bilingual && selectedKey !== item.key && item.paragraph.translation ? <Text style={[styles.chapterTranslation, { color: colors.secondary, fontSize: settings.fontSize + 12, lineHeight: (settings.fontSize + 12) * 1.35 }]}>{item.paragraph.translation}</Text> : null}
         </Pressable> : <BilingualParagraph paragraph={item.paragraph} translation={item.paragraph.translation} settings={settings} selected={selectedKey === item.key}
           bookmarked={bookmarks.some(mark => mark.chapterId === item.chapterId && mark.paragraphId === item.paragraph.id)} onPress={() => select(item.key)} />} />
         : viewport.width > 0 && viewport.height > 40 ? <PagedReader blocks={blocks} settings={settings} bookmarks={bookmarks} width={viewport.width} height={viewport.height}
@@ -205,8 +206,8 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('bookmarks')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>书签</Text></Pressable>
       </View>
     </View>
-    <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
-      <View style={styles.modal}>
+    <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
+      <SwipeBack onBack={() => setSheet(null)}><View style={styles.modal}>
         <Pressable accessibilityRole="button" accessibilityLabel="关闭阅读菜单" style={styles.backdrop} onPress={() => setSheet(null)} />
         <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: colors.background }]}>
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
@@ -227,8 +228,8 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
                 </Pressable>} />}
         </View>
       </View>
-    </Modal>
-  </View>;
+    </SwipeBack></Modal>
+  </View></SwipeBack>;
 }
 const styles = StyleSheet.create({
   container: { flex: 1 }, readArea: { flex: 1 }, loading: { padding: 20, alignItems: 'center', gap: 8 }, topbar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, paddingTop: 10, paddingBottom: 5, gap: 14 },

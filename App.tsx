@@ -1,5 +1,6 @@
+import { FadeIn, LoadingOverlay } from './src/components/Motion';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Appearance, Pressable, SafeAreaView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { importEpub } from './src/epub/import';
 import { listBooks, listChapters, loadChapter, listBookmarks, loadReaderSettings, loadReadingPosition, saveReaderSettings, saveReadingPosition, toggleBookmark } from './src/storage/database';
@@ -21,7 +22,11 @@ export default function App() {
   const [status, setStatus] = useState('正在打开书库…');
   const [error, setError] = useState('');
   const locked = useRef(false);
-  const colors = book ? themes[settings.theme] : themes.white;
+  const systemScheme = useColorScheme();
+  const appDark = settings.appearance === 'dark' || (settings.appearance === 'system' && systemScheme === 'dark');
+  const colors = book ? themes[settings.theme] : appDark ? themes.dark : themes.white;
+
+  useEffect(() => { Appearance.setColorScheme(settings.appearance === 'system' ? 'auto' : settings.appearance); }, [settings.appearance]);
 
   function reportError(error: unknown) { setError(error instanceof Error ? error.message : '操作失败，请重试。'); }
   async function run(message: string, task: () => Promise<void>) {
@@ -60,13 +65,12 @@ export default function App() {
   }
 
   return <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-    <StatusBar style={book && settings.theme === 'dark' ? 'light' : 'dark'} />
-    {status ? <View accessibilityLiveRegion="polite" style={styles.notice}><ActivityIndicator color={colors.accent} /><Text style={[styles.message, { color: colors.secondary }]}>{status}</Text></View> : null}
-    {error ? <View accessibilityRole="alert" style={styles.error}>
-      <Text style={styles.errorText}>{error}</Text>
-      <Pressable accessibilityRole="button" onPress={closeBook} disabled={!!status} style={styles.retry}><Text style={styles.errorText}>重新打开书库</Text></Pressable>
+    <StatusBar style={(book ? settings.theme === 'dark' : appDark) ? 'light' : 'dark'} />
+    {error ? <View accessibilityRole="alert" style={[styles.error, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.errorText, { color: colors.text }]}>{error}</Text>
+      <Pressable accessibilityRole="button" onPress={closeBook} disabled={!!status} style={styles.retry}><Text style={[styles.errorText, { color: colors.text }]}>重新打开书库</Text></Pressable>
     </View> : null}
-    {book && chapter ? <ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
+    <FadeIn key={book?.id ?? 'library'}>{book && chapter ? <ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
       settings={settings} bookmarks={bookmarks} translation={translation} busy={!!status} onBack={closeBook} onSettings={changeSettings} onError={reportError}
       onPosition={position => saveReadingPosition(book.id, position)}
       onBookmark={async (chapterId, paragraph) => {
@@ -78,17 +82,17 @@ export default function App() {
         const content = await loadChapter(book.id, chapterId);
         setChapter(content); setTarget(previous => ({ paragraphId, revision: previous.revision + 1 }));
       })} />
-      : <LibraryScreen books={books} busy={!!status} onOpen={openBook}
+      : <LibraryScreen settings={settings} colors={appDark ? themes.dark : themes.white} onSettings={changeSettings} books={books} busy={!!status} onOpen={openBook}
         onImport={() => void run('请选择 EPUB 文件…', async () => {
           const result = await importEpub(setStatus);
           if (!result) return;
           setBooks(await listBooks());
           if (result.duplicate) Alert.alert('已在书库中', '这本书已经导入，无需重复添加。');
-        })} />}
+        })} />}</FadeIn>
+    <LoadingOverlay active={!!status} color={colors.accent} surface={colors.surface} label={status} />
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
-  container: { flex: 1 }, notice: { padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
-  message: { fontSize: 13, flex: 1 }, error: { padding: 16, backgroundColor: '#fce9e5', gap: 6 },
+  container: { flex: 1 }, error: { padding: 16, backgroundColor: '#fce9e5', gap: 6 },
   errorText: { color: '#8a2921', fontSize: 14, lineHeight: 22 }, retry: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });
