@@ -11,9 +11,9 @@ type Props = {
   librarySettings: LibrarySettings; onLibrarySettings: (settings: LibrarySettings) => void;
   books: BookSummary[]; busy: boolean; onImport: () => void; onOpen: (book: BookSummary) => void;
   onRename: (book: BookSummary, title: string) => Promise<void>; onFlag: (book: BookSummary, flag: 'finished' | 'readingList', enabled: boolean) => Promise<void>;
-  onRemove: (book: BookSummary) => Promise<void>; onShare: (book: BookSummary) => Promise<void>;
+  onExport: (book: BookSummary) => Promise<void>; onRemove: (book: BookSummary) => Promise<void>; onShare: (book: BookSummary) => Promise<void>;
 };
-export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors, onSettings, librarySettings, onLibrarySettings, onRename, onFlag, onRemove, onShare }: Props) {
+export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors, onSettings, librarySettings, onLibrarySettings, onRename, onFlag, onRemove, onShare, onExport }: Props) {
   const styles = makeStyles(colors);
   const width = (useWindowDimensions().width - 66) / 2;
   const [menu, setMenu] = useState<'book' | 'display' | 'rename' | 'remove' | null>(null);
@@ -90,6 +90,7 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => void action(() => onShare(selected))} style={styles.quickAction}><Text style={{ color: colors.text, fontSize: 17 }}>分享原书</Text></Pressable>
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => void action(() => onFlag(selected, 'readingList', !selected.readingList))} style={styles.quickAction}><Text style={{ color: colors.text, fontSize: 17 }}>{selected.readingList ? '移出欲读清单' : '加入欲读清单'}</Text></Pressable>
               </View>
+              {row('导出双语 EPUB', () => void action(() => onExport(selected)))}
               {row(selected.finished ? '标记为未读完' : '标记为已读完', () => void action(() => onFlag(selected, 'finished', !selected.finished)))}
               {row('重新命名', () => { setName(selected.title); setMenu('rename'); })}
               {row('移除', () => setMenu('remove'), false, true)}

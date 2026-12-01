@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, statSync, existsSync, unlinkSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, mkdtempSync, readFileSync, statSync, existsSync, unlinkSync, rmSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -22,6 +22,8 @@ export class File {
   async bytes() { return readFileSync(fileURLToPath(this.uri)); }
   async digest() { return createHash('sha256').update(await this.bytes()).digest('hex'); }
   async copy(target) { await copyFile(fileURLToPath(this.uri), fileURLToPath(target.uri)); }
+  create({ overwrite = false } = {}) { writeFileSync(fileURLToPath(this.uri), '', { flag: overwrite ? 'w' : 'wx' }); }
+  write(bytes) { writeFileSync(fileURLToPath(this.uri), bytes); }
   delete() { unlinkSync(fileURLToPath(this.uri)); }
 }
 export class Directory extends File {

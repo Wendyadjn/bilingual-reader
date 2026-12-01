@@ -15,14 +15,14 @@ import type { BookSummary, Chapter, ChapterSummary, Paragraph } from '../types/b
 
 type Props = {
   book: BookSummary; chapters: ChapterSummary[]; chapter: Chapter; initialParagraphId?: string;
-  settings: Settings; bookmarks: Bookmark[]; translation: TranslationController; busy: boolean; onBack: () => void;
+  settings: Settings; bookmarks: Bookmark[]; translation: TranslationController; busy: boolean; onBack: () => void; onExport: () => void;
   onSelect: (chapterId: string, paragraphId?: string) => void; onSettings: (settings: Settings) => void;
   onPosition: (position: ReadingPosition) => Promise<void>;
   onBookmark: (chapterId: string, paragraph: Paragraph) => Promise<void>;
   onLoadChapter: (id: string) => Promise<Chapter>; onError: (error: unknown) => void;
 };
 
-export function ReaderScreen({ book, chapters, chapter, initialParagraphId, settings, bookmarks, translation, busy, onBack, onSelect, onSettings, onPosition, onBookmark, onLoadChapter, onError }: Props) {
+export function ReaderScreen({ book, chapters, chapter, initialParagraphId, settings, bookmarks, translation, busy, onBack, onExport, onSelect, onSettings, onPosition, onBookmark, onLoadChapter, onError }: Props) {
   const colors = themes[settings.theme];
   // shortcut: visited chapters stay cached within the existing book-size limit; window this cache before increasing that limit.
   const [loaded, setLoaded] = useState([chapter]);
@@ -208,6 +208,8 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('translation')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>翻译</Text></Pressable>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => setSheet('bookmarks')} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>书签</Text></Pressable>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Pressable accessibilityRole="button" accessibilityLabel="导出双语 EPUB" disabled={busy} onPress={onExport} style={styles.tool}><Text style={[styles.toolText, { color: colors.text }]}>导出</Text></Pressable>
       </View>
     </View>
     <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={() => setSheet(null)}>

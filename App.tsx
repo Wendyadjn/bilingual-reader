@@ -1,3 +1,4 @@
+import { exportBilingualBook } from './src/epub/export';
 import { removeEpub, shareOriginal } from './src/epub/manage';
 import { defaultLibrarySettings, type LibrarySettings } from './src/library/settings';
 import { loadLibrarySettings, saveLibrarySettings, renameBook, setBookFlag } from './src/storage/database';
@@ -63,6 +64,12 @@ export default function App() {
       setTarget(previous => ({ paragraphId: savedPosition?.chapterId === entry.id ? savedPosition.paragraphId : undefined, revision: previous.revision + 1 }));
     });
   }
+  function exportBook(selected: BookSummary) {
+    return run('正在生成双语 EPUB…', async () => {
+      if (translation.job?.bookId === selected.id && (translation.job.status === 'running' || translation.job.status === 'pausing')) throw new Error('请先暂停翻译，再导出。');
+      await exportBilingualBook(selected.id, setStatus);
+    });
+  }
   function changeSettings(next: Settings) {
     setSettings(next);
     void saveReaderSettings(next).catch(reportError);
@@ -75,7 +82,7 @@ export default function App() {
       <Pressable accessibilityRole="button" onPress={closeBook} disabled={!!status} style={styles.retry}><Text style={[styles.errorText, { color: colors.text }]}>重新打开书库</Text></Pressable>
     </View> : null}
     <FadeIn key={book?.id ?? 'library'}>{book && chapter ? <ReaderScreen key={`${book.id}:${chapter.id}:${target.revision}`} book={book} chapters={chapters} chapter={chapter} initialParagraphId={target.paragraphId}
-      settings={settings} bookmarks={bookmarks} translation={translation} busy={!!status} onBack={closeBook} onSettings={changeSettings} onError={reportError}
+      settings={settings} bookmarks={bookmarks} translation={translation} busy={!!status} onExport={() => void exportBook(book)} onBack={closeBook} onSettings={changeSettings} onError={reportError}
       onPosition={position => saveReadingPosition(book.id, position)}
       onBookmark={async (chapterId, paragraph) => {
         await toggleBookmark(book.id, chapterId, paragraph.id, paragraph.text);
@@ -87,6 +94,7 @@ export default function App() {
         setChapter(content); setTarget(previous => ({ paragraphId, revision: previous.revision + 1 }));
       })} />
       : <LibraryScreen librarySettings={librarySettings} onLibrarySettings={next => { setLibrarySettings(next); void saveLibrarySettings(next).catch(reportError); }}
+        onExport={exportBook}
         onRename={(selected, title) => run('正在保存书名…', async () => { await renameBook(selected.id, title); setBooks(await listBooks()); })}
         onFlag={(selected, flag, enabled) => run('正在保存阅读状态…', async () => { await setBookFlag(selected.id, flag, enabled); setBooks(await listBooks()); })}
         onShare={selected => run('正在分享原书…', () => shareOriginal(selected.id))}
