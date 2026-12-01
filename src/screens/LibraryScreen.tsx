@@ -25,7 +25,7 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
   const openMenu = (book: BookSummary) => { setSelected(book); setMenu('book'); };
   const close = () => { if (!busy) setMenu(null); };
   async function action(operation: () => Promise<void>) { await operation(); setMenu(null); }
-  const metadata = (book: BookSummary) => book.finished ? '已读完' : book.progress != null ? `已读 ${Math.round(book.progress)}%` : book.readingList ? '欲读' : `${book.chapterCount} 个章节`;
+  const metadata = (book: BookSummary) => book.finished ? '已读完' : book.progress != null ? `已读 ${Math.floor(book.progress)}%` : book.readingList ? '欲读' : `${book.chapterCount} 个章节`;
   function row(label: string, onPress: () => void, selected = false, destructive = false) {
     return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected }} disabled={busy} onPress={onPress} style={[styles.menuRow, { borderColor: colors.border, backgroundColor: selected ? colors.highlight : 'transparent' }]}><Text style={{ color: destructive ? (colors.background === themes.dark.background ? '#ff8b82' : '#d43b36') : colors.text, fontSize: 18 }}>{label}</Text></Pressable>;
   }
@@ -48,7 +48,7 @@ export function LibraryScreen({ books, busy, onImport, onOpen, settings, colors,
             <BookCover book={recent} small />
             <View style={styles.continueText}>
               <Text numberOfLines={2} style={styles.continueTitle}>{recent.title}</Text><Text numberOfLines={1} style={styles.author}>{recent.author}</Text>
-              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.round(recent.progress ?? 0)}%` }]} /></View>
+              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.floor(recent.progress ?? 0)}%` }]} /></View>
               <Text style={styles.bookMeta}>{metadata(recent)}</Text>
             </View>
           </Pressable>

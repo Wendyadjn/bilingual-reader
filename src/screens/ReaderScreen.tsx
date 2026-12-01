@@ -194,7 +194,7 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
           onAccessibilityAction={event => pageTurn.current(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
           style={[styles.progressText, { color: colors.secondary }]}>
           {settings.pageTurn === 'slide' ? `${pageInfo.index + 1}/${pageInfo.count || 1} 页 · ` : ''}
-          {`第 ${active.chapterIndex + 1}/${chapters.length} 章 · ${Math.round(progress)}%`}
+          {`第 ${active.chapterIndex + 1}/${chapters.length} 章 · ${Math.floor(progress)}%`}
         </Text>
       </View>
       {settings.bilingual && loaded.some(content => content.titleTranslationEngine === TRANSLATION_ENGINE || content.paragraphs.some(paragraph => paragraph.translationEngine === TRANSLATION_ENGINE)) ? <View style={{ alignItems: 'center' }}><GoogleAttribution dark={settings.theme === 'dark'} /></View> : null}

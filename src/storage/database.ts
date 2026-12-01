@@ -48,6 +48,13 @@ async function database() {
         FOREIGN KEY (bookId, chapterId) REFERENCES chapters(bookId, id) ON DELETE CASCADE
       );
     `);
+    const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    if (version!.user_version < 1) await db.withExclusiveTransactionAsync(async txn => {
+      await txn.runAsync(`INSERT INTO book_details (bookId, finished, readingList)
+        SELECT bookId, 1, 0 FROM reading_progress WHERE progress >= 100
+        ON CONFLICT(bookId) DO UPDATE SET finished = 1, readingList = 0`);
+      await txn.execAsync('PRAGMA user_version = 1');
+    });
     return db;
   })().catch(error => { connection = undefined; throw error; });
   return connection;
@@ -124,9 +131,13 @@ export async function loadReadingPosition(bookId: string): Promise<ReadingPositi
 
 export async function saveReadingPosition(bookId: string, position: ReadingPosition) {
   if (!Number.isFinite(position.progress) || position.progress < 0 || position.progress > 100) throw new Error('阅读进度无效。');
-  await write(async () => (await database()).runAsync(`INSERT INTO reading_progress (bookId, chapterId, paragraphId, progress, updatedAt) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(bookId) DO UPDATE SET chapterId = excluded.chapterId, paragraphId = excluded.paragraphId, progress = excluded.progress, updatedAt = excluded.updatedAt`,
-  bookId, position.chapterId, position.paragraphId, position.progress, Date.now()));
+  await write(async () => (await database()).withExclusiveTransactionAsync(async txn => {
+    await txn.runAsync(`INSERT INTO reading_progress (bookId, chapterId, paragraphId, progress, updatedAt) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(bookId) DO UPDATE SET chapterId = excluded.chapterId, paragraphId = excluded.paragraphId, progress = excluded.progress, updatedAt = excluded.updatedAt`,
+    bookId, position.chapterId, position.paragraphId, position.progress, Date.now());
+    if (position.progress === 100) await txn.runAsync(`INSERT INTO book_details (bookId, finished, readingList) VALUES (?, 1, 0)
+      ON CONFLICT(bookId) DO UPDATE SET finished = 1, readingList = 0`, bookId);
+  }));
 }
 
 export async function listBookmarks(bookId: string): Promise<Bookmark[]> {

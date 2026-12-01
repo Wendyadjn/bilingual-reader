@@ -113,6 +113,34 @@ test('sharing sends the unchanged local EPUB and reports unavailable sharing', a
   setAvailable(false); await assert.rejects(shareOriginal(id), /不支持分享/); setAvailable(true);
 });
 
+test('reaching 100 percent automatically finishes the book and preserves reading data', async () => {
+  await book('auto-finished');
+  const position = { chapterId: 'chapter-0', paragraphId: 'chapter-0-p1', progress: 99.9 };
+  await store.setBookFlag('auto-finished', 'readingList', true);
+  await store.toggleBookmark('auto-finished', position.chapterId, position.paragraphId, 'saved');
+  await store.saveReadingPosition('auto-finished', position);
+  assert.equal((await store.getBook('auto-finished')).finished, 0);
+  await store.saveReadingPosition('auto-finished', { ...position, progress: 100 });
+  const finished = await store.getBook('auto-finished');
+  assert.equal(finished.finished, 1); assert.equal(finished.readingList, 0);
+  assert.equal((await store.loadReadingPosition('auto-finished')).progress, 100);
+  assert.equal((await store.listBookmarks('auto-finished')).length, 1);
+  await store.saveReadingPosition('auto-finished', { ...position, progress: 30 });
+  assert.equal((await store.getBook('auto-finished')).finished, 1);
+});
+
+test('reading completion and progress roll back together on a failed write', async () => {
+  await book('finish-failure');
+  const position = { chapterId: 'chapter-0', paragraphId: 'chapter-0-p1', progress: 10 };
+  await store.saveReadingPosition('finish-failure', position);
+  const db = await openDatabaseAsync('reader.db');
+  await db.execAsync("CREATE TRIGGER block_finish BEFORE INSERT ON book_details WHEN NEW.bookId = 'finish-failure' BEGIN SELECT RAISE(ABORT, 'finish blocked'); END;");
+  await assert.rejects(store.saveReadingPosition('finish-failure', { ...position, progress: 100 }), /finish blocked/);
+  assert.equal((await store.loadReadingPosition('finish-failure')).progress, 10);
+  assert.equal((await store.getBook('finish-failure')).finished, 0);
+  await db.execAsync('DROP TRIGGER block_finish');
+});
+
 test('library preferences, reading flags and completion survive database reopening', async () => {
   const preferences = { view: 'list', sort: 'author', filter: 'finished' };
   await store.saveLibrarySettings(preferences);
@@ -121,6 +149,7 @@ test('library preferences, reading flags and completion survive database reopeni
   const reopened = await import('../src/storage/database.ts?library-reopened');
   assert.deepEqual(await reopened.loadLibrarySettings(), preferences);
   assert.equal((await reopened.getBook('metadata')).finished, 1);
+  assert.equal((await reopened.getBook('auto-finished')).finished, 1);
   assert.equal((await reopened.getBook('metadata')).title, 'New name');
   assert.equal(await reopened.isBookTranslated('completion', APPLE_TRANSLATION_ENGINE), true);
 });
