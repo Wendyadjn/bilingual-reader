@@ -102,7 +102,7 @@ async function savedBook(id, complete) {
   return parsed;
 }
 
-test('offline export shares a readable new EPUB, preserves stored books and clears temporary files', async () => {
+test('offline export shares a readable new EPUB, preserves stored books and keeps the file readable after share dismissal', async () => {
   const parsed = await savedBook('saved-export', true);
   await store.renameBook('saved-export', 'Renamed book');
   await store.toggleBookmark('saved-export', 'chapter-0', 'chapter-0-p1', 'saved');
@@ -120,7 +120,8 @@ test('offline export shares a readable new EPUB, preserves stored books and clea
   });
   await exportBilingualBook('saved-export', stage => stages.push(stage)); setOnShare(undefined);
   assert.ok(exported.length > 0); assert.ok(stages.length >= parsed.chapters.length + 2);
-  assert.equal(new File(shared.at(-1).uri).exists, false);
+  assert.equal(new File(shared.at(-1).uri).exists, true);
+  assert.deepEqual(await readFile(new URL(shared.at(-1).uri)), exported);
   assert.deepEqual(await store.loadChapter('saved-export', 'chapter-0'), before);
   assert.equal((await store.listBookmarks('saved-export')).length, 1);
   assert.equal((await store.loadReadingPosition('saved-export')).progress, 25);
@@ -128,13 +129,27 @@ test('offline export shares a readable new EPUB, preserves stored books and clea
 });
 
 test('failed sharing cleans temporary EPUB and incomplete books never reach share', async () => {
+  const previous = await readdir(fileURLToPath(new Directory(Paths.cache, 'exports').uri));
   setOnShare(async () => { throw new Error('share failed'); });
   await assert.rejects(exportBilingualBook('saved-export', () => {}), /share failed/); setOnShare(undefined);
-  assert.deepEqual(await readdir(fileURLToPath(new Directory(Paths.cache, 'exports').uri)), []);
+  assert.deepEqual(await readdir(fileURLToPath(new Directory(Paths.cache, 'exports').uri)), previous);
   const count = shared.length;
   await savedBook('unfinished-export', false);
   await assert.rejects(exportBilingualBook('unfinished-export', () => {}), /尚未完成翻译/);
   assert.equal(shared.length, count);
   setAvailable(false); await assert.rejects(exportBilingualBook('saved-export', () => {}), /不支持分享/); setAvailable(true);
   await assert.rejects(exportBilingualBook('absent', () => {}), /不存在/);
+});
+
+
+test('export expiration removes only generated copies older than a week, keeping recent handoffs', async () => {
+  const directory = new Directory(Paths.cache, 'exports');
+  const old = new File(directory, `old（双语版）-${Date.now() - 8 * 24 * 60 * 60 * 1000}.epub`);
+  const recent = new File(directory, `recent（双语版）-${Date.now() - 10000}.epub`);
+  const unrelated = new File(directory, 'other.epub');
+  for (const file of [old, recent, unrelated]) await writeFile(new URL(file.uri), 'keep');
+  await exportBilingualBook('saved-export', () => {});
+  assert.equal(old.exists, false);
+  assert.equal(recent.exists, true);
+  assert.equal(unrelated.exists, true);
 });

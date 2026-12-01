@@ -1,8 +1,8 @@
-import { mkdirSync, writeFileSync, mkdtempSync, readFileSync, statSync, existsSync, unlinkSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, mkdtempSync, readFileSync, statSync, existsSync, unlinkSync, rmSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = mkdtempSync(join(tmpdir(), 'bilingual-reader-files-'));
@@ -17,6 +17,7 @@ export class File {
   constructor(base, ...parts) {
     this.uri = pathToFileURL(join(fileURLToPath(typeof base === 'string' ? base : base.uri), ...parts)).href;
   }
+  get name() { return basename(fileURLToPath(this.uri)); }
   get exists() { return existsSync(fileURLToPath(this.uri)); }
   get size() { return statSync(fileURLToPath(this.uri)).size; }
   async bytes() { return readFileSync(fileURLToPath(this.uri)); }
@@ -27,6 +28,7 @@ export class File {
   delete() { unlinkSync(fileURLToPath(this.uri)); }
 }
 export class Directory extends File {
+  list() { return readdirSync(fileURLToPath(this.uri), { withFileTypes: true }).map(entry => entry.isDirectory() ? new Directory(this, entry.name) : new File(this, entry.name)); }
   create() { mkdirSync(fileURLToPath(this.uri), { recursive: true }); }
 }
 export function cleanupFiles() { rmSync(root, { recursive: true, force: true }); }
