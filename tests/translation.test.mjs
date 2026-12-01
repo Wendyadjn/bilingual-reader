@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { cleanup, closeConnections } from './sqlite-adapter.mjs';
 import { makeEpub } from './fixture.mjs';
 import { parseEpub } from '../src/epub/parse.ts';
-import { isEnglishBook, needsTranslation, splitTranslationText, TRANSLATION_ENGINE } from '../src/translation/text.ts';
+import { isEnglishBook, needsTranslation, splitTranslationText, TRANSLATION_ENGINE, APPLE_TRANSLATION_ENGINE } from '../src/translation/text.ts';
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -52,7 +52,7 @@ test('real storage pipeline keeps source and bookmarks, persists translations an
   const inputs = [];
   let readinessChecks = 0;
   let finalProgress;
-  const engine = { async isReady() { readinessChecks++; return true; }, async translateText(text) { inputs.push(text); return `译:${text}`; } };
+  const engine = { id: TRANSLATION_ENGINE, async isReady() { readinessChecks++; return true; }, async translateText(text) { inputs.push(text); return `译:${text}`; } };
   assert.equal(await translateBook(summary, chapters, engine, { ...options(), onProgress(value) { finalProgress = value; } }), 'done');
   assert.equal(readinessChecks, 1);
   assert.ok(inputs.length > 0);
@@ -63,7 +63,7 @@ test('real storage pipeline keeps source and bookmarks, persists translations an
   assert.match(saved.paragraphs[2].translation, /\n/);
   assert.equal((await store.listBookmarks(summary.id))[0].paragraphId, original.paragraphs[1].id);
   assert.equal(finalProgress.completed, finalProgress.total);
-  assert.equal(await translateBook(summary, chapters, { async isReady() { throw new Error('Cached book must not load model'); }, async translateText() { throw new Error('Cached book must not translate'); } }, options()), 'done');
+  assert.equal(await translateBook(summary, chapters, { id: TRANSLATION_ENGINE, async isReady() { throw new Error('Cached book must not load model'); }, async translateText() { throw new Error('Cached book must not translate'); } }, options()), 'done');
 });
 
 test('pause keeps completed paragraphs and resume does not translate them twice', async () => {
@@ -71,7 +71,7 @@ test('pause keeps completed paragraphs and resume does not translate them twice'
   const chapters = await store.listChapters(summary.id);
   const abort = new AbortController();
   const inputs = [];
-  const engine = { async isReady() { return true; }, async translateText(text) {
+  const engine = { id: TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) {
     inputs.push(text); if (inputs.length === 2) abort.abort(); return `译:${text}`;
   } };
   let partial;
@@ -79,18 +79,18 @@ test('pause keeps completed paragraphs and resume does not translate them twice'
   assert.equal(partial.paragraphs[0].translation, '译:Chapter One');
   assert.equal(partial.paragraphs[1].translation, undefined);
   const resumedInputs = [];
-  assert.equal(await translateBook(summary, chapters, { async isReady() { return true; }, async translateText(text) { resumedInputs.push(text); return `译:${text}`; } }, options()), 'done');
+  assert.equal(await translateBook(summary, chapters, { id: TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) { resumedInputs.push(text); return `译:${text}`; } }, options()), 'done');
   assert.ok(!resumedInputs.includes('Chapter One'));
 });
 
 test('model missing, empty output and engine errors never save a false translation', async () => {
   const summary = await book('failed');
   const chapters = await store.listChapters(summary.id);
-  await assert.rejects(translateBook(summary, chapters, { async isReady() { return false; }, async translateText() { assert.fail('Model is not ready'); } }, options()), /语言包/);
+  await assert.rejects(translateBook(summary, chapters, { id: TRANSLATION_ENGINE, async isReady() { return false; }, async translateText() { assert.fail('Model is not ready'); } }, options()), /语言包/);
   assert.equal((await store.loadChapter(summary.id, chapters[0].id)).paragraphs[0].translation, undefined);
-  await assert.rejects(translateBook(summary, chapters, { async isReady() { return true; }, async translateText() { return ''; } }, options()), /有效译文/);
+  await assert.rejects(translateBook(summary, chapters, { id: TRANSLATION_ENGINE, async isReady() { return true; }, async translateText() { return ''; } }, options()), /有效译文/);
   let calls = 0;
-  await assert.rejects(translateBook(summary, chapters, { async isReady() { return true; }, async translateText(text) { if (++calls === 2) throw new Error('Model failure'); return `译:${text}`; } }, options()), /Model failure/);
+  await assert.rejects(translateBook(summary, chapters, { id: TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) { if (++calls === 2) throw new Error('Model failure'); return `译:${text}`; } }, options()), /Model failure/);
   const saved = await store.loadChapter(summary.id, chapters[0].id);
   assert.equal(saved.paragraphs[0].translation, '译:Chapter One');
   assert.equal(saved.paragraphs[1].translation, undefined);
@@ -104,7 +104,7 @@ test('stale source cache is ignored and replaced; synthetic chapter title is tra
   const chapter = parsed.chapters[0];
   await store.saveParagraphTranslation(summary.id, chapter.id, chapter.paragraphs[0].id, 'outdated source', '旧译文', TRANSLATION_ENGINE);
   assert.equal((await store.loadChapter(summary.id, chapter.id)).paragraphs[0].translation, undefined);
-  await translateBook(summary, await store.listChapters(summary.id), { async isReady() { return true; }, async translateText(text) { return `译:${text}`; } }, options());
+  await translateBook(summary, await store.listChapters(summary.id), { id: TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) { return `译:${text}`; } }, options());
   const saved = await store.loadChapter(summary.id, chapter.id);
   assert.equal(saved.titleTranslation, '译:Chapter One');
   assert.ok(saved.paragraphs[0].translation.startsWith('译:Hello'));
@@ -113,10 +113,64 @@ test('stale source cache is ignored and replaced; synthetic chapter title is tra
 
 test('unsupported languages and cancelled jobs do not invoke the native engine', async () => {
   const summary = await book('cancelled');
-  const engine = { async isReady() { assert.fail('Must not load native model'); }, async translateText() { assert.fail('Must not translate'); } };
+  const engine = { id: TRANSLATION_ENGINE, async isReady() { assert.fail('Must not load native model'); }, async translateText() { assert.fail('Must not translate'); } };
   await assert.rejects(translateBook({ ...summary, language: 'fr' }, await store.listChapters(summary.id), engine, options()), /仅支持英语/);
   const abort = new AbortController(); abort.abort();
   assert.equal(await translateBook(summary, await store.listChapters(summary.id), engine, { ...options(), signal: abort.signal }), 'paused');
+});
+
+test('short paragraphs keep sentence context instead of being translated sentence by sentence', () => {
+  const text = '“Hello, Jannik.” Carlos waved at the alpha. “Long practice?”';
+  assert.deepEqual(splitTranslationText(text), [text]);
+});
+
+test('Apple upgrade retains Google on failure and resumes without repeating completed Apple paragraphs', async () => {
+  const summary = await book('apple-upgrade');
+  const chapters = await store.listChapters(summary.id);
+  const google = { id: TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) { return `Google:${text}`; } };
+  await translateBook(summary, chapters, google, options());
+  const before = await store.loadChapter(summary.id, chapters[0].id);
+  await store.toggleBookmark(summary.id, before.id, before.paragraphs[1].id, before.paragraphs[1].text);
+  await store.saveReadingPosition(summary.id, { chapterId: before.id, paragraphId: before.paragraphs[1].id, progress: 30 });
+  let calls = 0; const snapshots = [];
+  const failingApple = { id: APPLE_TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) {
+    if (++calls === 2) throw new Error('Apple interrupted');
+    return `Apple:${text}`;
+  } };
+  await assert.rejects(translateBook(summary, chapters, failingApple, { ...options(), onChapter(chapter) { snapshots.push(chapter); } }), /Apple interrupted/);
+  const partial = await store.loadChapter(summary.id, before.id);
+  assert.equal(partial.paragraphs[0].translationEngine, APPLE_TRANSLATION_ENGINE);
+  assert.equal(partial.paragraphs[1].translation, before.paragraphs[1].translation);
+  assert.equal(partial.paragraphs[1].translationEngine, TRANSLATION_ENGINE);
+  const inputs = [];
+  const apple = { id: APPLE_TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) { inputs.push(text); return `Apple:${text}`; } };
+  await translateBook(summary, chapters, apple, options());
+  assert.ok(!inputs.includes('Chapter One'));
+  const complete = await store.loadChapter(summary.id, before.id);
+  assert.deepEqual(complete.paragraphs.map(p => p.text), before.paragraphs.map(p => p.text));
+  assert.ok(complete.paragraphs.filter(p => needsTranslation(p.text)).every(p => p.translationEngine === APPLE_TRANSLATION_ENGINE));
+  assert.equal((await store.listBookmarks(summary.id))[0].paragraphId, before.paragraphs[1].id);
+  assert.equal((await store.loadReadingPosition(summary.id)).progress, 30);
+  assert.equal(snapshots[0].paragraphs[1].translationEngine, TRANSLATION_ENGINE);
+  assert.equal(await translateBook(summary, chapters, { id: APPLE_TRANSLATION_ENGINE, async isReady() { assert.fail('Cache must work without installed model'); }, async translateText() { assert.fail('Must reuse Apple cache'); } }, options()), 'done');
+});
+
+test('Apple translates and persists every chapter with independent progressive snapshots', async () => {
+  const parsed = await parseEpub(await makeEpub());
+  parsed.chapters[0].paragraphs[1].text = 'One sentence. Another sentence. Same paragraph.';
+  const summary = await store.saveBook('apple-full-book', parsed);
+  const chapters = await store.listChapters(summary.id);
+  const inputs = []; const snapshots = [];
+  await translateBook(summary, chapters, { id: APPLE_TRANSLATION_ENGINE, async isReady() { return true; }, async translateText(text) { inputs.push(text); return `Apple:${text}`; } }, { ...options(), onChapter(chapter) { snapshots.push(chapter); } });
+  assert.ok(inputs.includes('One sentence. Another sentence. Same paragraph.'));
+  assert.ok(chapters.length > 1);
+  for (const chapter of chapters) {
+    const saved = await store.loadChapter(summary.id, chapter.id);
+    assert.ok(saved.paragraphs.filter(p => needsTranslation(p.text)).every(p => p.translationEngine === APPLE_TRANSLATION_ENGINE));
+    assert.ok(snapshots.some(snapshot => snapshot.id === chapter.id));
+  }
+  assert.equal(snapshots[0].paragraphs[0].translationEngine, APPLE_TRANSLATION_ENGINE);
+  assert.equal(snapshots[0].paragraphs[1].translation, undefined);
 });
 
 test('translations survive closing and reopening the SQLite database', async () => {
@@ -126,4 +180,6 @@ test('translations survive closing and reopening the SQLite database', async () 
   assert.equal(chapter.paragraphs[0].translation, '译:Chapter One');
   assert.equal(chapter.paragraphs[0].translationEngine, TRANSLATION_ENGINE);
   assert.equal(chapter.paragraphs[0].text, 'Chapter One');
+  const appleChapters = await reopened.listChapters('apple-full-book');
+  assert.equal((await reopened.loadChapter('apple-full-book', appleChapters[1].id)).paragraphs[0].translationEngine, APPLE_TRANSLATION_ENGINE);
 });

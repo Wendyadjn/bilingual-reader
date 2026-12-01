@@ -1,11 +1,13 @@
 import { requireOptionalNativeModule } from 'expo';
+import { APPLE_TRANSLATION_ENGINE, TRANSLATION_ENGINE } from './text';
 
 export type TranslationEngine = {
+  id: string;
   isReady(): Promise<boolean>;
   translateText(text: string): Promise<string>;
 };
 export type AppleStatus = { supported: boolean; basicSupported: boolean; basicReady: boolean; smartAvailable: boolean; smartReady: boolean; smartStatus: string };
-type NativeTranslation = TranslationEngine & {
+type NativeTranslation = Omit<TranslationEngine, 'id'> & {
   prepareModel(): Promise<void>;
   appleStatus(): Promise<AppleStatus>;
   prepareAppleModel(): Promise<void>;
@@ -18,6 +20,7 @@ function installed(): NativeTranslation {
   return native;
 }
 export const offlineEngine: TranslationEngine = {
+  id: TRANSLATION_ENGINE,
   isReady: () => installed().isReady(),
   translateText: text => installed().translateText(text),
 };
@@ -30,4 +33,10 @@ export const appleTranslation = {
   status: () => installed().appleStatus(),
   prepare: () => installed().prepareAppleModel(),
   translate: (text: string, smart: boolean) => installed().translateAppleText(text, smart),
+};
+
+export const appleEngine: TranslationEngine = {
+  id: APPLE_TRANSLATION_ENGINE,
+  isReady: async () => (await appleTranslation.status()).basicReady,
+  translateText: text => appleTranslation.translate(text, false),
 };

@@ -7,7 +7,7 @@
 - Step 1：Expo TypeScript 项目初始化，已完成。
 - Step 2：本地 EPUB 导入、书架、章节目录、原文预览与持久化，已通过 iPhone 真机验收。
 - Step 3：Apple Books 风格书库、双语样例、阅读设置、书签与段落位置恢复，连续跨章阅读与滚动/滑动两种阅读方式均已通过 iPhone 真机验收。
-- Step 4：已接入 ML Kit 英文到简体中文离线翻译、模型下载、暂停续译和本地译文缓存，待安装独立 iPhone 应用进行真机验收。
+- Step 4：Apple 基础已在样段对比中通过断网推理，现已接入整书翻译、暂停续译和本地缓存；整书入口待更新真机验收。Google 与 Apple 智能优先保留在样段对比中。
 - Step 5：双语 EPUB 导出，待实现。
 
 当前可以导入 EPUB、双语对照阅读、调节字号和行高、切换字体与三种主题、管理书签并恢复阅读段落。默认上下连续阅读，自动接入相邻章节；在“主题与设置”中可切换横向滑动分页。相同文件不会重复导入，设置和书签保存在本地。真实离线翻译需安装自定义应用；导出尚未实现。
@@ -35,7 +35,7 @@
    ```
 
 4. 输入 `node --version`，确认能显示版本号。第一次在新电脑运行时输入 `npm ci`，等待依赖安装完成；当前 Mac 已安装，无需重复安装。下载依赖需要网络。
-5. 输入 `npm run typecheck`，然后输入 `npm test`。前者没有错误，后者显示 33 个测试通过，表示代码检查通过。
+5. 输入 `npm run typecheck`，然后输入 `npm test`。前者没有错误，后者显示 36 个测试通过，表示代码检查通过。
 6. 在 iPhone 的 App Store 安装 Expo Go，并登录 Expo 账号。在 Mac 终端输入 `npx expo login`，登录同一个 Expo 账号。手机和 Mac 连接同一个可互相访问的 Wi-Fi。
 7. 终端输入 `npx expo start --go`，等待二维码出现。使用 iPhone 相机扫描，再点提示在 Expo Go 中打开。首次打开时允许必要的本地网络访问。
 8. 预期看到“书库”和右上角“＋”。首次打开书库为空，下面按测试步骤导入样本。
@@ -110,6 +110,8 @@ npx expo start --go --tunnel ngrok --port 8082
 
 ## Step 4：真实离线翻译
 
+当前整书翻译默认使用 Apple 基础，Google 和 Apple 智能优先保留为样段对比。已生成的 Google 译文会在每段 Apple 翻译成功后才被替换，失败不清空旧译文。Apple 缓存按自己的引擎标识续译，不会把 Google 缓存误当成 Apple 已完成。
+
 没有付费 Apple 开发者账号也能通过 Xcode 的 Personal Team 安装到自己的 iPhone。Expo Go 无法运行这个原生翻译模块。首次下载语言包需要 Wi-Fi，之后翻译在设备上进行。
 
 [从零安装与离线测试步骤](docs/iphone-offline-translation.md)包含 Xcode 安装、免费签名、手机连接、下载语言包，以及 Release 版本的飞行模式验收。
@@ -127,7 +129,7 @@ npx expo start --go --tunnel ngrok --port 8082
 
 ## Apple 翻译小规模测试
 
-新增 **翻译 → 样段对比**，同一段原文分别交给 Google、Apple 基础与可请求的 Apple 智能优先策略。只测试样段，不替换整书引擎或覆盖正式译文。完整的安装、语言包准备、质量比较与飞行模式步骤见 [Apple 翻译测试教程](docs/apple-translation-test.md)。
+新增 **翻译 → 样段对比**，同一段原文分别交给 Google、Apple 基础与可请求的 Apple 智能优先策略。只测试样段，不替换整书引擎或覆盖正式译文。整书功能现已另外接入 Apple 基础；[整书离线验收步骤](docs/apple-full-book.md)。完整的安装、语言包准备、质量比较与飞行模式步骤见 [Apple 翻译测试教程](docs/apple-translation-test.md)。
 
 ## 自动测试
 

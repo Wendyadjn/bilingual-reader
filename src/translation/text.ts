@@ -1,4 +1,5 @@
 export const TRANSLATION_ENGINE = 'mlkit-en-zh-v1';
+export const APPLE_TRANSLATION_ENGINE = 'apple-basic-en-zh-v1';
 export const MAX_TRANSLATION_CHARS = 1000;
 
 export function needsTranslation(text: string) { return /[a-z]/i.test(text); }
@@ -6,6 +7,7 @@ export function needsTranslation(text: string) { return /[a-z]/i.test(text); }
 export function splitTranslationText(text: string): string[] {
   const result: string[] = [];
   let rest = text.trim();
+  if (rest.length <= MAX_TRANSLATION_CHARS) return rest ? [rest] : [];
   const sentences = typeof Intl.Segmenter === 'function'
     ? [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(rest)].map(part => part.segment)
     : [rest];

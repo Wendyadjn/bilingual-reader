@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type { BookSummary, Chapter, ChapterSummary } from '../types/book';
-import { offlineEngine, prepareTranslationModel, translationAvailable } from './engine';
+import { appleEngine, appleTranslation, translationAvailable } from './engine';
 import { translateBook, type TranslationProgress } from './job';
 
 type Job = {
@@ -18,16 +19,21 @@ export function useOfflineTranslation() {
   const locked = useRef(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (translationAvailable) void offlineEngine.isReady().then(setModelReady).catch(error => setError(message(error)));
-    return () => controller.current?.abort();
+    if (translationAvailable) void appleEngine.isReady().then(setModelReady).catch(error => setError(message(error)));
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active' && translationAvailable) void refreshModel().catch(error => setError(message(error)));
+    });
+    return () => { listener.remove(); controller.current?.abort(); };
   }, []);
 
-  async function refreshModel() { setModelReady(await offlineEngine.isReady()); }
+  async function refreshModel() { setModelReady(await appleEngine.isReady()); }
 
   async function prepare() {
     if (locked.current) return;
     locked.current = true; setPreparing(true); setError('');
-    try { await prepareTranslationModel(); setModelReady(true); }
+    try { await appleTranslation.prepare();
+      const ready = await appleEngine.isReady(); setModelReady(ready);
+      if (!ready) throw new Error('Apple 语言包尚未就绪。'); }
     catch (error) { setError(message(error)); }
     finally { locked.current = false; setPreparing(false); }
   }
@@ -39,7 +45,7 @@ export function useOfflineTranslation() {
     const initial: Job = { bookId: book.id, title: book.title, status: 'running', progress: { chapterIndex: 0, chapterCount: chapters.length, completed: 0, total: 0 }, error: '' };
     setJob(initial); setError('');
     try {
-      const status = await translateBook(book, chapters, offlineEngine, {
+      const status = await translateBook(book, chapters, appleEngine, {
         signal: abort.signal,
         onProgress: progress => setJob(previous => ({ ...previous!, progress })),
         onChapter: chapter => setUpdate(previous => ({ bookId: book.id, chapters: new Map(previous?.bookId === book.id ? previous.chapters : []).set(chapter.id, chapter) })),
@@ -49,7 +55,7 @@ export function useOfflineTranslation() {
       const text = message(error);
       setJob(previous => ({ ...previous!, status: 'error', error: text }));
       // Readiness can change if a model is deleted outside this reading session.
-      if (translationAvailable) void offlineEngine.isReady().then(setModelReady).catch(error => setError(message(error)));
+      if (translationAvailable) void appleEngine.isReady().then(setModelReady).catch(error => setError(message(error)));
     } finally { locked.current = false; controller.current = null; }
   }
   function pause() {

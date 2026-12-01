@@ -1,6 +1,6 @@
 # Apple 原生翻译：样段对比测试
 
-本次只测试样段，不替换整书翻译。正式图书、已有译文、书签、进度不变；结果仅在本次对比页内展示，关闭页面后清空。没有新增在线 API、账号、服务端或按量收费。
+本页介绍样段对比入口，不会直接替换整书译文。整书入口已另外改用 Apple 基础，参见 [整书离线验收](apple-full-book.md)。正式图书、已有译文、书签、进度不变；结果仅在本次对比页内展示，关闭页面后清空。没有新增在线 API、账号、服务端或按量收费。
 
 ## 更新测试版
 
@@ -48,6 +48,6 @@ Apple 基础使用 `lowLatency`；智能优先请求 `highFidelity`。页面检�
 
 - TypeScript 和样段调度测试验证相同输入、输入边界、空输出、错误隔离、关闭页面后的处理，不代表模型质量已通过。
 - iPhone Release 编译与安装单独检查；Apple 语言包下载、智能可用性、实际译文和断网推理必须真机验收。
-- 本轮不移除 Google，不改整书任务，也不迁移或覆盖已有正式译文。
+- 样段对比不移除 Google，也不写入正式译文；整书入口现在默认 Apple 基础，成功后逐段替换旧译文。
 
 参考：[Apple TranslationSession](https://developer.apple.com/documentation/translation/translationsession)、[高质量策略](https://developer.apple.com/documentation/translation/translationsession/strategy/highfidelity)、[准备语言包](https://developer.apple.com/documentation/translation/translationsession/preparetranslation())。

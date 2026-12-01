@@ -1,6 +1,6 @@
 # Step 4：在自己的 iPhone 安装并测试离线翻译
 
-本阶段接入 Google ML Kit 设备端翻译，先支持英语到简体中文。联网下载语言包后，翻译计算在手机上完成，译文逐段保存到 SQLite。可以暂停后继续，重启后也能复用已保存的译文。尚未实现 EPUB 导出。
+当前整书翻译已切换为 Apple 基础，支持英语到简体中文；Google ML Kit 保留在样段对比中。完整断网整书测试见 [Apple 全文验收](apple-full-book.md)。联网下载语言包后，翻译计算在手机上完成，译文逐段保存到 SQLite。可以暂停后继续，重启后也能复用已保存的译文。尚未实现 EPUB 导出。
 
 Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应用。没有 Apple Developer 付费会员也可以使用 Mac、Xcode 和自己的 Apple 账号安装到自己的 iPhone。以下按第一次操作说明。
 
@@ -82,9 +82,9 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 
 1. 在阅读器书库点击“＋”，从手机“文件”中导入英语 EPUB。可使用 `local-data/reader-sample.epub`，也可以使用已有的无 DRM 英语图书。
 2. 打开图书，点击底部 **翻译**。
-3. 保持手机连接 Wi-Fi，点击 **下载语言包**，等待状态变为“已下载”。下载失败会显示错误，不会用伪译文替代。
-4. 点击 **Google 翻译**，观察章节和段落计数。
-5. 点击“暂停”，等待变为“已暂停”，再点击 **Google 翻译** 继续。已完成段落会从缓存读取。
+3. 保持手机连接 Wi-Fi，点击 **准备 Apple 语言包**，等待状态变为“已下载”。下载失败会显示错误，不会用伪译文替代。
+4. 点击 **翻译全书**，观察章节和段落计数。
+5. 点击“暂停”，等待变为“已暂停”，再点击 **翻译全书** 继续。已完成段落会从缓存读取。
 6. 关闭面板，确认中文出现在对应原文下。每个章节完成、暂停或出现错误时，当前已保存结果会刷新到阅读器；未完成的段落保持原文。
 7. 分别测试“滚动”“滑动”。章节加入译文后，分页会按当前文字重新排版，阅读锚点仍使用原段落 ID。检查书签仍能跳回原段落。
 
@@ -101,7 +101,7 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
    ```
 
 2. 等待编译和安装完成。这个构建会内置 JavaScript，不需要运行预览服务。
-3. 打开新安装的阅读器，联网确认语言包已下载。若模型未保留，点击“下载语言包”准备一次。
+3. 打开新安装的阅读器，联网确认语言包已下载。若模型未保留，点击“准备 Apple 语言包”准备一次。
 4. 导入一本尚未翻译的英语书，或把正在翻译的书暂停在未完成位置。
 5. iPhone 开启飞行模式，并确认 Wi-Fi 已关闭；从多任务界面划掉阅读器，然后重新打开。
 6. 验证以下项目：书库可打开、已有译文可读、未完成书可以继续生成新译文、设置与书签保留、滚动和分页正常。
@@ -122,6 +122,6 @@ Expo Go 不包含这个自定义原生模块，需要安装自己的阅读器应
 
 ## 翻译来源与隐私
 
-翻译由 Google Translate 的设备端 ML Kit 翻译 API 提供，结果旁展示 Google 官方来源标识。输入文本和输出译文在设备上处理。根据 Google 的说明，SDK 在联网时可能获取模型或兼容性更新，并发送性能和使用指标；这与正文翻译计算分开。离线测试必须在语言包已准备的前提下进行。
+正式整书翻译由 Apple Translation 提供；样段对比中的 Google 结果由设备端 ML Kit 提供，并展示 Google 官方来源标识。输入文本和输出译文在设备上处理。根据 Google 的说明，SDK 在联网时可能获取模型或兼容性更新，并发送性能和使用指标；这与正文翻译计算分开。离线测试必须在语言包已准备的前提下进行。
 
 参考：[ML Kit iOS 翻译](https://developers.google.com/ml-kit/language/translation/ios)、[ML Kit 隐私说明](https://developers.google.com/ml-kit/terms)、[翻译来源标识要求](https://developers.google.com/ml-kit/language/translation/translation-terms)、[Google Translate](https://translate.google.com/)、[Apple 免费账号说明](https://developer.apple.com/help/account/basics/about-your-developer-account)、[Expo 本机构建](https://docs.expo.dev/guides/local-app-development/)。

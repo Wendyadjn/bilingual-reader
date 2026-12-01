@@ -5,7 +5,7 @@ import { appleTranslation, offlineEngine, prepareTranslationModel, type AppleSta
 import { compareTranslations, comparisonText, type ComparisonEngine, type ComparisonResult } from '../translation/comparison';
 import { GoogleAttribution } from './GoogleAttribution';
 
-export function TranslationComparison({ source, settings, translationBusy, onGooglePrepared }: { source: string; settings: ReaderSettings; translationBusy: boolean; onGooglePrepared: () => Promise<void> }) {
+export function TranslationComparison({ source, settings, translationBusy }: { source: string; settings: ReaderSettings; translationBusy: boolean }) {
   const colors = themes[settings.theme];
   const [text, setText] = useState(source);
   const [apple, setApple] = useState<AppleStatus | null>(null);
@@ -44,7 +44,7 @@ export function TranslationComparison({ source, settings, translationBusy, onGoo
     <View style={styles.row}><Text style={{ color: colors.text, fontSize: 17 }}>原文</Text><Text style={{ color: colors.secondary, fontSize: 15 }}>{text.length}/1000</Text></View>
     <TextInput accessibilityLabel="对比测试英语原文" multiline editable={!disabled} value={text} onChangeText={value => { setText(value); setResults([]); }} style={{ color: colors.text, backgroundColor: colors.surface, fontSize: settings.fontSize, lineHeight: settings.fontSize * 1.5, minHeight: 140, padding: 16, borderRadius: 14, textAlignVertical: 'top' }} />
     <View style={styles.row}><Text style={{ color: colors.text, fontSize: 17 }}>Google 语言包</Text><Text style={{ color: colors.secondary, fontSize: 16 }}>{googleReady ? '已就绪' : '未就绪'}</Text></View>
-    {!googleReady ? button('准备 Google 语言包', () => void run('准备 Google 语言包', async () => { await prepareTranslationModel(); await onGooglePrepared(); await refresh(); })) : null}
+    {!googleReady ? button('准备 Google 语言包', () => void run('准备 Google 语言包', async () => { await prepareTranslationModel(); await refresh(); })) : null}
     <View style={styles.row}><Text style={{ color: colors.text, fontSize: 17 }}>Apple 基础</Text><Text style={{ color: colors.secondary, fontSize: 16 }}>{apple?.basicReady ? '已就绪' : apple?.basicSupported ? '需准备语言包' : apple ? '当前系统不支持' : '检查中'}</Text></View>
     {apple?.basicSupported && !apple.basicReady ? button('准备 Apple 语言包', () => void run('准备 Apple 语言包', async () => { await appleTranslation.prepare(); await refresh(); })) : null}
     <View style={{ gap: 8 }}><Text style={{ color: colors.text, fontSize: 17 }}>Apple 智能优先</Text><Text style={{ color: colors.secondary, fontSize: 16 }}>{apple?.smartReady ? '可请求' : apple?.smartAvailable ? '需准备语言包' : apple?.smartStatus ?? '检查中'}</Text></View>

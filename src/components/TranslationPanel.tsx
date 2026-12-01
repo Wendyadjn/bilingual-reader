@@ -3,19 +3,19 @@ import { themes, type ReaderSettings } from '../reader/settings';
 import type { TranslationController } from '../translation/useOfflineTranslation';
 import type { BookSummary, ChapterSummary } from '../types/book';
 
-export function TranslationPanel({ book, chapters, settings, translation, onCompare }: {
-  book: BookSummary; chapters: ChapterSummary[]; settings: ReaderSettings; translation: TranslationController; onCompare: () => void;
+export function TranslationPanel({ book, chapters, settings, translation, onCompare, onStart }: {
+  book: BookSummary; chapters: ChapterSummary[]; settings: ReaderSettings; translation: TranslationController; onCompare: () => void; onStart: () => void;
 }) {
   const colors = themes[settings.theme];
   const job = translation.job;
   const running = job?.status === 'running' || job?.status === 'pausing';
   const progress = job?.progress;
   const error = translation.error || (job?.status === 'error' ? job.error : '');
-  const status = !translation.available ? '未安装' : translation.preparing ? '下载中' : translation.modelReady ? '已下载' : '未下载';
+  const status = !translation.available ? '未安装' : translation.preparing ? '下载中' : translation.modelReady ? '已就绪' : '未就绪';
   return <View style={styles.container}>
     <Pressable accessibilityRole="button" onPress={onCompare} style={[styles.button, { backgroundColor: colors.surface }]}><Text style={{ color: colors.accent, fontSize: 17 }}>样段对比</Text></Pressable>
     <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>英语</Text><Text style={{ fontSize: 18, color: colors.secondary }}>→</Text><Text style={[styles.label, { color: colors.text }]}>简体中文</Text></View>
-    <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>语言包</Text><Text style={{ fontSize: 16, color: colors.secondary }}>{status}</Text></View>
+    <View style={styles.row}><Text style={[styles.label, { color: colors.text }]}>Apple 基础</Text><Text style={{ fontSize: 16, color: colors.secondary }}>{status}</Text></View>
     {translation.preparing ? <ActivityIndicator color={colors.accent} accessibilityLabel="下载语言包" /> : null}
     {job ? <View style={styles.job}>
       <Text numberOfLines={2} style={{ color: colors.text, fontSize: 17, lineHeight: 25 }}>{job.title}</Text>
@@ -25,8 +25,8 @@ export function TranslationPanel({ book, chapters, settings, translation, onComp
     </View> : null}
     {error ? <Text accessibilityRole="alert" style={{ color: settings.theme === 'dark' ? '#ffb4ab' : '#992d23', fontSize: 16, lineHeight: 25 }}>{error}</Text> : null}
     {running ? <Pressable accessibilityRole="button" disabled={job.status === 'pausing'} onPress={translation.pause} style={[styles.button, { backgroundColor: colors.surface }]}><Text style={{ color: colors.text, fontSize: 17 }}>{job.status === 'pausing' ? '暂停中' : '暂停'}</Text></Pressable>
-      : !translation.modelReady ? <Pressable accessibilityRole="button" disabled={translation.preparing} onPress={() => void translation.prepare()} style={[styles.button, { backgroundColor: colors.accent, opacity: translation.preparing ? 0.5 : 1 }]}><Text style={{ color: settings.theme === 'dark' ? '#24180e' : '#fff', fontSize: 17 }}>下载语言包</Text></Pressable>
-        : <Pressable accessibilityRole="button" onPress={() => void translation.start(book, chapters)} style={[styles.button, { backgroundColor: colors.accent }]}><Text style={{ color: settings.theme === 'dark' ? '#24180e' : '#fff', fontSize: 17 }}>Google 翻译</Text></Pressable>}
+      : !translation.modelReady ? <Pressable accessibilityRole="button" disabled={translation.preparing} onPress={() => void translation.prepare()} style={[styles.button, { backgroundColor: colors.accent, opacity: translation.preparing ? 0.5 : 1 }]}><Text style={{ color: settings.theme === 'dark' ? '#24180e' : '#fff', fontSize: 17 }}>准备 Apple 语言包</Text></Pressable>
+        : <Pressable accessibilityRole="button" onPress={() => { onStart(); void translation.start(book, chapters); }} style={[styles.button, { backgroundColor: colors.accent }]}><Text style={{ color: settings.theme === 'dark' ? '#24180e' : '#fff', fontSize: 17 }}>{job?.bookId === book.id && job.status === 'paused' ? '继续翻译全书' : '翻译全书'}</Text></Pressable>}
   </View>;
 }
 const styles = StyleSheet.create({

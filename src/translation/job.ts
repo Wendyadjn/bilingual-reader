@@ -1,7 +1,7 @@
 import { loadChapter, saveParagraphTranslation } from '../storage/database';
 import type { BookSummary, Chapter, ChapterSummary, Paragraph } from '../types/book';
 import type { TranslationEngine } from './engine';
-import { isEnglishBook, needsTranslation, splitTranslationText, TRANSLATION_ENGINE } from './text';
+import { isEnglishBook, needsTranslation, splitTranslationText } from './text';
 
 export type TranslationProgress = { chapterIndex: number; chapterCount: number; completed: number; total: number };
 type Options = {
@@ -23,10 +23,12 @@ export async function translateBook(book: BookSummary, chapters: ChapterSummary[
     let completed = 0;
     const report = () => options.onProgress({ chapterIndex, chapterCount: chapters.length, completed, total: work.length });
     report();
+    const publish = () => options.onChapter({ ...updated, paragraphs: [...updated.paragraphs] });
+    let lastPublished = 0;
     try {
       for (const paragraph of work) {
         if (options.signal.aborted) return 'paused';
-        if (!needsTranslation(paragraph.text) || (paragraph.translation && paragraph.translationEngine === TRANSLATION_ENGINE)) { completed++; report(); continue; }
+        if (!needsTranslation(paragraph.text) || (paragraph.translation && paragraph.translationEngine === engine.id)) { completed++; report(); continue; }
         if (!modelChecked) {
           if (!await engine.isReady()) throw new Error('请先下载语言包。');
           modelChecked = true;
@@ -44,16 +46,17 @@ export async function translateBook(book: BookSummary, chapters: ChapterSummary[
         }
         if (options.signal.aborted) return 'paused';
         const translation = translatedLines.join('\n');
-        await saveParagraphTranslation(book.id, chapter.id, paragraph.id, paragraph.text, translation, TRANSLATION_ENGINE);
+        await saveParagraphTranslation(book.id, chapter.id, paragraph.id, paragraph.text, translation, engine.id);
         if (paragraph.id === title.id) {
-          updated.titleTranslation = translation; updated.titleTranslationEngine = TRANSLATION_ENGINE;
+          updated.titleTranslation = translation; updated.titleTranslationEngine = engine.id;
         } else {
           const index = updated.paragraphs.findIndex(item => item.id === paragraph.id);
-          updated.paragraphs[index] = { ...paragraph, translation, translationEngine: TRANSLATION_ENGINE };
+          updated.paragraphs[index] = { ...paragraph, translation, translationEngine: engine.id };
         }
         completed++; report();
+        if (Date.now() - lastPublished >= 500) { publish(); lastPublished = Date.now(); }
       }
-    } finally { options.onChapter(updated); }
+    } finally { publish(); }
   }
   return 'done';
 }

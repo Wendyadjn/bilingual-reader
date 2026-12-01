@@ -32,6 +32,9 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
   const [tailKey, setTailKey] = useState(initialKey);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'settings' | 'contents' | 'bookmarks' | 'translation' | 'comparison' | null>(null);
+  useEffect(() => {
+    if (sheet === 'translation') void translation.refreshModel().catch(onError);
+  }, [sheet]);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [loadingCount, setLoadingCount] = useState(0);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -217,8 +220,8 @@ export function ReaderScreen({ book, chapters, chapter, initialParagraphId, sett
             <Pressable accessibilityRole="button" accessibilityLabel="关闭阅读菜单" onPress={() => setSheet(null)} style={[styles.roundButton, { backgroundColor: colors.surface }]}><Text style={{ color: colors.secondary, fontSize: 22 }}>×</Text></Pressable>
           </View>
           {sheet === 'settings' ? <ScrollView contentContainerStyle={styles.sheetContent}><ReaderSettings settings={settings} onChange={onSettings} /></ScrollView>
-            : sheet === 'comparison' ? <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}><TranslationComparison onGooglePrepared={translation.refreshModel} source={selected.paragraph.kind === 'heading' ? blocks.slice(blocks.indexOf(selected) + 1).find(item => item.paragraph.kind !== 'heading')?.paragraph.text ?? selected.paragraph.text : selected.paragraph.text} settings={settings} translationBusy={translation.preparing || translation.job?.status === 'running' || translation.job?.status === 'pausing'} /></ScrollView>
-            : sheet === 'translation' ? <ScrollView contentContainerStyle={styles.sheetContent}><TranslationPanel onCompare={() => setSheet('comparison')} book={book} chapters={chapters} settings={settings} translation={translation} /></ScrollView>
+            : sheet === 'comparison' ? <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}><TranslationComparison source={selected.paragraph.kind === 'heading' ? blocks.slice(blocks.indexOf(selected) + 1).find(item => item.paragraph.kind !== 'heading')?.paragraph.text ?? selected.paragraph.text : selected.paragraph.text} settings={settings} translationBusy={translation.preparing || translation.job?.status === 'running' || translation.job?.status === 'pausing'} /></ScrollView>
+            : sheet === 'translation' ? <ScrollView contentContainerStyle={styles.sheetContent}><TranslationPanel onStart={() => { setSelectedKey(null); onSettings({ ...settings, bilingual: true }); }} onCompare={() => setSheet('comparison')} book={book} chapters={chapters} settings={settings} translation={translation} /></ScrollView>
             : sheet === 'contents' ? <FlatList data={chapters} keyExtractor={item => item.id} contentContainerStyle={styles.sheetContent}
               renderItem={({ item, index }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: item.id === active.chapterId }} disabled={busy} onPress={() => void navigate(item.id)} style={[styles.sheetRow, { borderColor: colors.border }]}>
                 <Text style={{ color: colors.secondary, fontSize: 12, marginBottom: 6 }}>第 {index + 1} 章</Text><Text style={{ color: item.id === active.chapterId ? colors.accent : colors.text, fontSize: 17, lineHeight: 25 }}>{item.title}</Text>
